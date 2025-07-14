@@ -3,8 +3,8 @@ package main
 import (
 	"log"
 
-	application "gitlab.yurtal.tech/company/pocketbase-app-template/internal/app"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/config"
+	application "gitlab.yurtal.tech/company/hisobai/internal/app"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
 )
 
 func main() {

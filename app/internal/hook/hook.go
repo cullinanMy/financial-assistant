@@ -2,7 +2,8 @@ package hook
 
 import (
 	"github.com/pocketbase/pocketbase"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/service"
+	"gitlab.yurtal.tech/company/hisobai/internal/model"
+	"gitlab.yurtal.tech/company/hisobai/internal/service"
 	"log/slog"
 )
 
@@ -12,11 +13,9 @@ type Hook struct {
 }
 
 func (h *Hook) Register(app *pocketbase.PocketBase) {
-	//app.OnRecordRequestOTPRequest(model.UsersCollection).BindFunc(recordRequestOTPRequestEventWrapper(h.otpRequest))
-	//app.OnRecordRequestPasswordResetRequest(model.UsersCollection).BindFunc(recordRequestPasswordResetRequestEventWrapper(h.passwordResetRequest))
-	//
-	//app.OnMailerRecordPasswordResetSend().BindFunc(mailerRecordPasswordResetSendEventWrapper)
-	//app.OnMailerRecordOTPSend().BindFunc(mailerRecordOTPSendEventWrapper)
+	app.OnRecordRequestOTPRequest(model.UsersCollection).BindFunc(recordRequestOTPRequestEventWrapper(h.otpRequest))
+	
+	app.OnMailerRecordOTPSend().BindFunc(mailerRecordOTPSendEventWrapper)
 }
 
 func New(logger *slog.Logger, service service.I) *Hook {

@@ -1,31 +1,32 @@
 package service
 
 import (
-	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/model"
+	"gitlab.yurtal.tech/company/hisobai/internal/repository"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 )
 
-type AuthorizationI interface {
+type AuthI interface {
 	OtpRequest(e *core.RecordCreateOTPRequestEvent) error
-	ResetPasswordRequest(e *core.RecordRequestPasswordResetRequestEvent) error
-	ResetPasswordOTPConfirm(req *model.PasswordResetOTPConfirmRequest) (string, error)
+	AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error
 }
 
 type I interface {
-	Authorization() AuthorizationI
+	Authorization() AuthI
 }
 
 type service struct {
-	AuthorizationI
+	auth AuthI
 }
 
-func (s *service) Authorization() AuthorizationI {
-	return s.AuthorizationI
+func (s *service) Authorization() AuthI {
+	return s.auth
 }
 
-func NewService(db dbx.Builder) I {
+func NewService(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) I {
 	return &service{
-		AuthorizationI: NewAuthorizationS(db),
+		auth: NewAuthS(cfg, repo, bot),
 	}
 }

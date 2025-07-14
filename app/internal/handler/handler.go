@@ -3,8 +3,8 @@ package handler
 import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/router"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/config"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/service"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	"gitlab.yurtal.tech/company/hisobai/internal/service"
 	"log/slog"
 )
 
@@ -15,14 +15,7 @@ type Handler struct {
 }
 
 func (h *Handler) Register(router *router.Router[*core.RequestEvent]) {
-	api := router.Group("/api/v1")
-	{
-		auth := api.Group("/auth")
-		{
-			auth.POST("/password-reset-otp-confirm", h.PasswordResetOTPConfirmHandler)
-		}
-
-	}
+	
 }
 
 func NewHandler(logger *slog.Logger, service service.I, cfg *config.Config) *Handler {

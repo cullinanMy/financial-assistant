@@ -1,26 +1,36 @@
 package app
 
 import (
+	"log"
+
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
-	_ "gitlab.yurtal.tech/company/pocketbase-app-template/artifacts/migrations"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/config"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/handler"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/hook"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/service"
+	_ "gitlab.yurtal.tech/company/hisobai/artifacts/migrations"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	"gitlab.yurtal.tech/company/hisobai/internal/handler"
+	"gitlab.yurtal.tech/company/hisobai/internal/hook"
+	"gitlab.yurtal.tech/company/hisobai/internal/repository"
+	"gitlab.yurtal.tech/company/hisobai/internal/service"
+	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 )
 
-func NewApp(config *config.Config) *pocketbase.PocketBase {
+func NewApp(cfg *config.Config) *pocketbase.PocketBase {
 	app := pocketbase.New()
 
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		db := app.DB()
+
+		tgBot, err := telegram.New(telegram.Token(cfg.Bot.Token))
+		if err != nil {
+			log.Fatal(err)
+		}
 		logger := app.Logger()
+		repos := repository.NewRepository(db)
 
-		services := service.NewService(db)
+		services := service.NewService(cfg, repos, tgBot, app)
 
-		handlers := handler.NewHandler(logger, services, config)
+		handlers := handler.NewHandler(logger, services, cfg)
 		hooks := hook.New(logger, services)
 
 		handlers.Register(e.Router)

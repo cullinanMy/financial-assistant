@@ -1,54 +1,73 @@
 package service
 
 import (
-	_ "errors"
+	"errors"
 	"fmt"
-	"github.com/pocketbase/dbx"
+	"math/rand"
+	"time"
+
 	"github.com/pocketbase/pocketbase/core"
-	"gitlab.yurtal.tech/company/pocketbase-app-template/internal/model"
-	"net/http"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	"gitlab.yurtal.tech/company/hisobai/internal/repository"
+	otp "gitlab.yurtal.tech/company/hisobai/pkg/otp"
+	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 )
 
-type AuthorizationS struct {
-	db dbx.Builder
+type AuthS struct {
+	cfg  *config.Config
+	repo repository.I
+	bot  *telegram.TgBot
 }
 
-func (a *AuthorizationS) OtpRequest(e *core.RecordCreateOTPRequestEvent) error {
-	//TODO implement me
-	panic("implement me")
+func (b *AuthS) GenerateCode4() string {
+	rand.Seed(time.Now().UnixNano())
+	return fmt.Sprintf("%04d", rand.Intn(10000))
 }
 
-func NewAuthorizationS(db dbx.Builder) *AuthorizationS {
-	return &AuthorizationS{db: db}
-}
+func (b *AuthS) OtpRequest(e *core.RecordCreateOTPRequestEvent) error {
+	_ = e.App.DeleteExpiredOTPs()
 
-func (a *AuthorizationS) ResetPasswordRequest(e *core.RecordRequestPasswordResetRequestEvent) error {
-	collectionRef := e.Collection.Id
-	recordRef := e.Record.Id
-	token, err := e.Record.NewPasswordResetToken()
-	otpId := ""
-
-	queryStr := fmt.Sprintf("INSERT INTO %s (collectionRef, recordRef, password, resetPasswordToken) VALUES ({:collectionRef}, {:recordRef}, {:password}, {:resetPasswordToken}) RETURNING id", model.OtpCollection)
-	insertQ := a.db.NewQuery(queryStr).
-		Bind(dbx.Params{
-			"collectionRef":      collectionRef,
-			"recordRef":          recordRef,
-			"password":           model.StaticOtpCode,
-			"resetPasswordToken": token,
-		})
-
-	err = insertQ.Row(&otpId)
-	if err != nil {
-		return err
+	if e.Record == nil {
+		return errors.New("user not found with this identity")
 	}
 
-	err = e.JSON(http.StatusOK, map[string]string{"otpId": otpId})
-	return err
+	code := b.GenerateCode4()
+
+	phone := e.Record.GetString("phoneNumber")
+	if phone == "" {
+		return errors.New("phone number is empty")
+	}
+	message := fmt.Sprintf("SmartArena mobil ilovasida ro'yxatdan o'tishni tasdiqlash kodi-%s", code)
+	p := otp.SendOTPPayload{
+		Username:  b.cfg.Otp.Username,
+		SecretKey: b.cfg.Otp.Secret,
+		Phone:     phone,
+		Text:      message,
+		ApiUrl:    b.cfg.Otp.ApiUrl,
+	}
+	err := otp.SendSMS(p)
+	if err != nil {
+		return fmt.Errorf("sms yuborishda xatolik: %w", err)
+	}
+
+	e.Password = code
+
+	return nil
 }
 
-func (a *AuthorizationS) ResetPasswordOTPConfirm(req *model.PasswordResetOTPConfirmRequest) (string, error) {
-	token := ""
-	queryStr := fmt.Sprintf("SELECT resetPasswordToken FROM %s WHERE id = {:otpId} AND password = {:password}", model.OtpCollection)
-	err := a.db.NewQuery(queryStr).Bind(dbx.Params{"otpId": req.OtpId, "password": req.Password}).Row(&token)
-	return token, err
+func (b *AuthS) AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error {
+	if !e.Record.GetBool("verified") {
+		e.Record.Set("verified", true)
+		e.App.Save(e.Record)
+	}
+
+	return nil
+}
+
+func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot) *AuthS {
+	return &AuthS{
+		cfg:  cfg,
+		repo: repo,
+		bot:  bot,
+	}
 }
