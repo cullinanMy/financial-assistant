@@ -267,12 +267,13 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	if language == "" {
 		language = "uz"
 	}
+	textForErr := stripHTMLTags(h.getText(VoiceText, strconv.FormatInt(chatId, 10)))
 	text, err := h.TranscribeAudio(tempFile.Name(), language, false)
 	if err != nil {
 		h.logger.Error("Error transcribing voice", "error", err)
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatId,
-			Text:   fmt.Sprintf("Error transcribing voice: %v", err),
+			Text:   textForErr,
 		})
 		return
 	}
@@ -282,7 +283,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		h.logger.Warn("Transcribed text is empty")
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatId,
-			Text:   "Transcription completed but no text was detected",
+			Text:   textForErr,
 		})
 		return
 	}
