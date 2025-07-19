@@ -6,11 +6,14 @@ import (
 	"math/rand"
 	"time"
 
+	"log"
+
 	"github.com/pocketbase/pocketbase/core"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"gitlab.yurtal.tech/company/hisobai/internal/repository"
 	otp "gitlab.yurtal.tech/company/hisobai/pkg/otp"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
+	"gitlab.yurtal.tech/company/hisobai/internal/model"
 )
 
 type AuthS struct {
@@ -63,7 +66,45 @@ func (b *AuthS) AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error {
 
 	return nil
 }
+func (b *AuthS) UserExist(chatID string) (bool, bool) {
+	user, err := b.repo.Authorization().UserExist(chatID)
 
+	if err != nil {
+		return false, false
+	}
+	if user == nil {
+		log.Printf("No user found for chatID: %s", chatID)
+		return false, false
+	}
+	if user.Language == model.LanguageRU || user.Language ==model.LanguageUZ {
+		return true, true
+	}
+	return true, false
+
+}
+
+func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error {
+	err := b.repo.Authorization().UpdateUserField(chatID, field, value)
+	if err != nil {
+		return fmt.Errorf("failed to update user field %s for chatID %s: %w", field, chatID, err)
+	}
+	return nil
+}
+
+func (b *AuthS) CreateUser(chatID string) error {
+	return b.repo.Authorization().CreateUser(chatID)
+}
+
+func (b *AuthS) UserLanguage(chatID string) (string, error) {
+	user, err := b.repo.Authorization().UserExist(chatID)
+	if err != nil {
+		return "", err
+	}
+	if user == nil {
+		return "", nil
+	}
+	return string(user.Language), nil
+}
 func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot) *AuthS {
 	return &AuthS{
 		cfg:  cfg,

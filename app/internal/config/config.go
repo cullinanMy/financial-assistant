@@ -15,10 +15,20 @@ type Config struct {
 	AutoMigrate bool   `env:"AUTO_MIGRATE" env-default:"true"`
 	Otp         OTPConfig
 	Bot         BotConfig `yaml:"bot"`
+	Aisha       AishaConfig
+	Gemini      GeminiConfig
 }
 
+type GeminiConfig struct {
+	ApiKey string `env:"GEMINI_API_KEY" env-default:""`
+}
 type BotConfig struct {
 	Token string `env:"BOT_TOKEN" env-default:""`
+}
+
+type AishaConfig struct {
+	ApiKey string `env:"AISHA_API_KEY" env-default:""`
+	ApiUrl string `env:"AISHA_API_URL" env-default:"https://back.aisha.group/api/v1/stt/post/"`
 }
 
 type OTPConfig struct {
