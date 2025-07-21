@@ -274,9 +274,15 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		h.logger.Warn("Aisha returned empty transcribed text", "chatID", chatId)
 		return
 	}
-
+    var doingMessage *models.Message
 	var geminiPromptInstruction string
 	if language == "uz" {
+
+		doingMessage, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   "bajarilmoqda...",
+		})
+		
 		geminiPromptInstruction = `
             Siz foydalanuvchining moliyaviy operatsiyalarini (daromad, xarajat, qarz) tahlil qiluvchi va ularni JSON formatida qaytaruvchi sun'iy intellektsiz.
             Berilgan matndagi ma'lumotlarni tahlil qiling va quyidagi JSON schema asosida "userIncomes", "userExpenses" yoki "userDebts" massivlaridan birini to'ldiring.
@@ -298,6 +304,10 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
             Foydalanuvchi matni: %s
             `
 	} else {
+		doingMessage, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   "в процессе...",
+		})
 		geminiPromptInstruction = `
             Вы - искусственный интеллект, который анализирует финансовые операции пользователя (доход, расход, долг) и возвращает их в формате JSON.
             Проанализируйте информацию в предоставленном тексте и заполните один из массивов "userIncomes", "userExpenses" или "userDebts" в соответствии со следующей JSON схемой.
@@ -389,6 +399,10 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		h.logger.Warn("Gemini API returned no structured data or text", "chatID", chatId)
 	}
 
+	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+		ChatID: chatId,
+		MessageID: doingMessage.ID,
+	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:    chatId,
 		Text:      finalBotResponse,
