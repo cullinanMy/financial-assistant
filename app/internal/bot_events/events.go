@@ -24,12 +24,7 @@ type BotEvent struct {
 	geminiClient      *ai.Client
 }
 
-func New(logger *slog.Logger, bot *bot.Bot, service service.I, cfg *config.Config) *BotEvent {
-	geminiClient, err := ai.NewClient(cfg.Gemini.ApiKey)
-	if err != nil {
-		logger.Error("failed to initialize Gemini client", "error", err)
-		return nil
-	}
+func New(logger *slog.Logger, bot *bot.Bot, service service.I, cfg *config.Config, geminiClient *ai.Client) *BotEvent {
 	return &BotEvent{
 		logger:            logger,
 		service:           service,

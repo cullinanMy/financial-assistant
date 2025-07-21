@@ -3,17 +3,19 @@ package app
 import (
 	"context"
 	"log"
+
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 	_ "gitlab.yurtal.tech/company/hisobai/artifacts/migrations"
+	"gitlab.yurtal.tech/company/hisobai/internal/bot_events"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"gitlab.yurtal.tech/company/hisobai/internal/handler"
 	"gitlab.yurtal.tech/company/hisobai/internal/hook"
 	"gitlab.yurtal.tech/company/hisobai/internal/repository"
 	"gitlab.yurtal.tech/company/hisobai/internal/service"
+	"gitlab.yurtal.tech/company/hisobai/pkg/ai"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
-	"gitlab.yurtal.tech/company/hisobai/internal/bot_events"
 )
 
 func NewApp(cfg *config.Config) *pocketbase.PocketBase {
@@ -27,18 +29,24 @@ func NewApp(cfg *config.Config) *pocketbase.PocketBase {
 		if err != nil {
 			log.Fatal(err)
 		}
+
+		geminiClient, err := ai.NewClient(cfg.Gemini.ApiKey)
+		if err != nil {
+			log.Fatal("failed to initialize Gemini client, error: ", err)
+			return nil
+		}
+
 		logger := app.Logger()
 		repos := repository.NewRepository(db)
 		services := service.NewService(cfg, repos, tgBot, app)
 
 		handlers := handler.NewHandler(logger, services, cfg)
 		hooks := hook.New(logger, services)
-		botEvents := bot_events.New(logger, tgBot.Bot, services, cfg)
+		botEvents := bot_events.New(logger, tgBot.Bot, services, cfg, geminiClient)
 
 		handlers.Register(e.Router)
 		hooks.Register(app)
 		botEvents.Register(ctx)
-
 
 		return e.Next()
 	})
