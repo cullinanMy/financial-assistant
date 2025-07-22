@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"time"
@@ -33,47 +34,63 @@ func NewClient(apiKey string, logger *slog.Logger, cfg *config.Config) *Client {
 	}
 }
 
+// isURL checks if the path is a URL
+func isURL(path string) bool {
+	u, err := url.Parse(path)
+	return err == nil && u.Scheme != "" && u.Host != ""
+}
+
 func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarization bool) (string, error) {
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)
-	fmt.Println(language)
-	file, err := os.Open(audioPath)
-	if err != nil {
-		return "", fmt.Errorf("aishastt: failed to open audio file: %w", err)
+
+	var fileReader io.ReadCloser
+	var fileName string
+
+	if isURL(audioPath) {
+		// Download from URL
+		resp, err := http.Get(audioPath)
+		if err != nil {
+			return "", fmt.Errorf("failed to download audio from URL: %w", err)
+		}
+		defer resp.Body.Close()
+		fileReader = io.NopCloser(resp.Body)
+		fileName = filepath.Base(resp.Request.URL.Path) // get filename from URL path
+	} else {
+		// Open local file
+		file, err := os.Open(audioPath)
+		if err != nil {
+			return "", fmt.Errorf("failed to open local audio file: %w", err)
+		}
+		defer file.Close()
+		fileReader = file
+		fileName = filepath.Base(audioPath)
 	}
-	defer file.Close()
-	part, err := writer.CreateFormFile("audio", filepath.Base(audioPath))
+
+	part, err := writer.CreateFormFile("audio", fileName)
 	if err != nil {
-		return "", fmt.Errorf("aishastt: failed to create form file: %w", err)
+		return "", fmt.Errorf("failed to create form file: %w", err)
 	}
-	_, err = io.Copy(part, file)
+
+	_, err = io.Copy(part, fileReader)
 	if err != nil {
-		return "", fmt.Errorf("aishastt: failed to copy audio data to form: %w", err)
+		return "", fmt.Errorf("failed to copy audio data: %w", err)
 	}
 
 	if language != "" {
-		if err := writer.WriteField("language", language); err != nil {
-			return "", fmt.Errorf("aishastt: failed to write language field: %w", err)
-		}
+		writer.WriteField("language", language)
 	}
-
-	if err := writer.WriteField("has_offsets", "false"); err != nil {
-		return "", fmt.Errorf("aishastt: failed to write has_offsets field: %w", err)
-	}
-
-	if err := writer.WriteField("has_diarization", fmt.Sprintf("%t", hasDiarization)); err != nil {
-		return "", fmt.Errorf("aishastt: failed to write has_diarization field: %w", err)
-	}
+	writer.WriteField("has_offsets", "false")
+	writer.WriteField("has_diarization", fmt.Sprintf("%t", hasDiarization))
 
 	if err := writer.Close(); err != nil {
-		return "", fmt.Errorf("aishastt: failed to close multipart writer: %w", err)
+		return "", fmt.Errorf("failed to close writer: %w", err)
 	}
-
-	c.logger.Info("Sending transcription request", "file_size", body.Len())
+	fmt.Println("come 89")
 
 	req, err := http.NewRequest("POST", c.cfg.Aisha.ApiUrl, body)
 	if err != nil {
-		return "", fmt.Errorf("aishastt: failed to create request: %w", err)
+		return "", fmt.Errorf("failed to create request: %w", err)
 	}
 
 	req.Header.Set("Content-Type", writer.FormDataContentType())
@@ -82,31 +99,25 @@ func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarizati
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("aishastt: STT API request failed: %w", err)
+		return "", fmt.Errorf("STT API request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	c.logger.Info("Received response", "status_code", resp.StatusCode)
-
 	bodyBytes, _ := io.ReadAll(resp.Body)
-	c.logger.Info("Response body", "raw_body", string(bodyBytes))
-
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		var errResp model.STTErrorResponse
-		unmarshalErr := json.Unmarshal(bodyBytes, &errResp)
-		if unmarshalErr != nil {
-			return "", fmt.Errorf("aishastt: STT API request failed with status %d, could not decode error: %s (Raw body: %s)", resp.StatusCode, unmarshalErr, string(bodyBytes))
+		if err := json.Unmarshal(bodyBytes, &errResp); err != nil {
+			return "", fmt.Errorf("STT API error %d: %s", resp.StatusCode, string(bodyBytes))
 		}
-		return "", fmt.Errorf("aishastt: STT API request failed: %s (code: %d, status: %d)", errResp.Message, errResp.Code, resp.StatusCode)
+		return "", fmt.Errorf("STT API returned error: %s", errResp.Message)
 	}
 
 	var sttResp model.STTResponse
 	if err := json.Unmarshal(bodyBytes, &sttResp); err != nil {
-		return "", fmt.Errorf("aishastt: failed to decode successful STT response: %w", err)
+		return "", fmt.Errorf("failed to decode STT response: %w", err)
 	}
 
-	if sttResp.Transcript == "" {
-		c.logger.Warn("Empty transcription received")
-	}
+	fmt.Println("come 95")
+
 	return sttResp.Transcript, nil
 }

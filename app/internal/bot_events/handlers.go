@@ -3,8 +3,6 @@ package bot_events
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 	"regexp"
 	"strconv"
 
@@ -206,13 +204,31 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 
 func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatId := update.Message.Chat.ID
-	voiceFileID := update.Message.Voice.FileID
+	voice := update.Message.Voice
 
-	h.logger.Info("Received voice message", "fileID", voiceFileID, "chatID", chatId)
+	if voice.Duration > MaxVoiceDuration {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   "Yuborilgan xabar uzun, maxsimum 25s joiz", // TODO: text fix
+		})
+		return
+	}
 
-	_, _ = b.SendChatAction(ctx, &bot.SendChatActionParams{
+	voiceFileID := voice.FileID
+	userChatIDStr := strconv.FormatInt(chatId, 10)
+	language, _ := h.service.Authorization().UserLanguage(userChatIDStr)
+	if language == "" {
+		language = "uz"
+	}
+
+	doingText := "Bajarilmoqda..."
+	if language == "ru" {
+		doingText = "В процессе..."
+	}
+
+	doingMessage, _ := b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatId,
-		Action: "typing",
+		Text:   doingText,
 	})
 
 	file, err := b.GetFile(ctx, &bot.GetFileParams{
@@ -224,45 +240,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	}
 
 	fileURL := b.FileDownloadLink(file)
-	resp, err := h.httpClient.Get(fileURL)
-	if err != nil {
-		h.logger.Error("Error downloading voice file", "error", err, "chatID", chatId)
-		return
-	}
-	defer resp.Body.Close()
-
-	fileContent, err := io.ReadAll(resp.Body)
-	if err != nil {
-		h.logger.Error("Error reading voice file", "error", err, "chatID", chatId)
-		return
-	}
-
-	tempFile, err := os.CreateTemp("", "voice-*.ogg")
-	if err != nil {
-		h.logger.Error("Error creating temporary file", "error", err, "chatID", chatId)
-		return
-	}
-
-	if _, err := tempFile.Write(fileContent); err != nil {
-		h.logger.Error("Error writing audio to temporary file", "error", err, "chatID", chatId)
-		return
-	}
-
-	if err := tempFile.Sync(); err != nil {
-		h.logger.Error("Error syncing temporary file", "error", err, "chatID", chatId)
-		return
-	}
-
-	filePath := tempFile.Name()
-	tempFile.Close()
-
-	userChatIDStr := strconv.FormatInt(chatId, 10)
-	language, _ := h.service.Authorization().UserLanguage(userChatIDStr)
-	if language == "" {
-		language = "uz"
-	}
-
-	transcribedText, err := h.voicetotextClient.TranscribeAudio(filePath, language, false)
+	transcribedText, err := h.voicetotextClient.TranscribeAudio(fileURL, language, false)
 	if err != nil {
 		h.logger.Error("Error transcribing voice with Aisha", "error", err, "chatID", chatId)
 		return
@@ -274,69 +252,12 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		h.logger.Warn("Aisha returned empty transcribed text", "chatID", chatId)
 		return
 	}
-    var doingMessage *models.Message
-	var geminiPromptInstruction string
-	if language == "uz" {
 
-		doingMessage, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatId,
-			Text:   "bajarilmoqda...",
-		})
-		
-		geminiPromptInstruction = `
-            Siz foydalanuvchining moliyaviy operatsiyalarini (daromad, xarajat, qarz) tahlil qiluvchi va ularni JSON formatida qaytaruvchi sun'iy intellektsiz.
-            Berilgan matndagi ma'lumotlarni tahlil qiling va quyidagi JSON schema asosida "userIncomes", "userExpenses" yoki "userDebts" massivlaridan birini to'ldiring.
-            Agar matn aniq moliyaviy operatsiya haqida bo'lmasa, "text" maydonini matnli javob bilan to'ldiring.
-            Pul birligi (currency) odatda "UZS" yoki "USD" bo'lishi mumkin.
-            Qarz turida ("type") "borrowed" (qarz oldim) yoki "given" (qarz berdim) bo'ladi.
-            "dueDate" formati "YYYY-MM-DD" bo'lishi kerak.
-            "table" maydonini mos ravishda "userIncomes", "userExpenses" yoki "userDebts" deb belgilang.
-            Kategoriyani (category) imkon qadar aniqroq aniqlang.
-            Faqat JSON javob qaytaring.
+	geminiPrompt := GetGeminiPromptForReport(transcribedText)
 
-            Misollar:
-            {"userExpenses":[{"amount": 50000, "currency": "UZS", "forWhat": "benzin", "category": "Transport", "table": "userExpenses"}]}
-            {"userIncomes":[{"amount": 1500, "currency": "USD", "forWhat": "oylik maosh", "category": "Maosh", "table": "userIncomes"}]}
-            {"userDebts":[{"whom": "Ali", "amount": 10000, "currency": "UZS", "type": "given", "dueDate": "2025-07-30", "table": "userDebts"}]}
-            {"userDebts":[{"whom": "Umid", "amount": 200, "currency": "USD", "type": "borrowed", "dueDate": "2025-08-01", "table": "userDebts"}]}
-            
-
-            Foydalanuvchi matni: %s
-            `
-	} else {
-		doingMessage, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatId,
-			Text:   "в процессе...",
-		})
-		geminiPromptInstruction = `
-            Вы - искусственный интеллект, который анализирует финансовые операции пользователя (доход, расход, долг) и возвращает их в формате JSON.
-            Проанализируйте информацию в предоставленном тексте и заполните один из массивов "userIncomes", "userExpenses" или "userDebts" в соответствии со следующей JSON схемой.
-            Если текст не содержит конкретной финансовой операции, заполните поле "text" текстовым ответом.
-            Валюта (currency) обычно "UZS" или "USD".
-            Тип долга ("type") может быть "borrowed" (взял в долг) или "given" (дал в долг).
-            "dueDate" должен быть в формате "YYYY-MM-DD".
-            "table" должен быть "userIncomes", "userExpenses" или "userDebts".
-            Категория должна быть определена как можно точнее.
-            Возвращайте только JSON ответ.
-
-            Примеры:
-            {"userExpenses":[{"amount": 50000, "currency": "UZS", "forWhat": "бензин", "category": "Транспорт", "table": "userExpenses"}]}
-            {"userIncomes":[{"amount": 1500, "currency": "USD", "forWhat": "зарплата", "category": "Зарплата", "table": "userIncomes"}]}
-            {"userDebts":[{"whom": "Али", "amount": 10000, "currency": "UZS", "type": "given", "dueDate": "2025-07-30", "table": "userDebts"}]}
-            {"userDebts":[{"whom": "Умид", "amount": 200, "currency": "USD", "type": "borrowed", "dueDate": "2025-08-01", "table": "userDebts"}]}
-            Текст пользователя: %s
-            `
-	}
-	fmt.Println("11111111111111")
-	fmt.Println(transcribedText)
-	fmt.Println("22222222222222")
-	fullGeminiPrompt := fmt.Sprintf(geminiPromptInstruction, transcribedText)
-
-	h.logger.Info("Sending full prompt to Gemini", "prompt", fullGeminiPrompt, "chatID", chatId)
-
-	geminiResponse, err := h.geminiClient.RespondGemini(fullGeminiPrompt)
+	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
 	if err != nil {
-		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatId, "prompt", fullGeminiPrompt)
+		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatId)
 		return
 	}
 
@@ -400,7 +321,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	}
 
 	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-		ChatID: chatId,
+		ChatID:    chatId,
 		MessageID: doingMessage.ID,
 	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
