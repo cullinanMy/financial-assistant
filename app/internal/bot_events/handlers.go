@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -265,7 +266,6 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	}
 
 	var finalBotResponse string
-
 	if len(geminiResponse.UserIncomes) > 0 || len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
 		if language == "uz" {
 			finalBotResponse += "✅ Moliyaviy ma'lumotlar:\n"
@@ -294,7 +294,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 				finalBotResponse += "❌ Расходы:\n"
 			}
 			for _, expense := range geminiResponse.UserExpenses {
-				finalBotResponse += fmt.Sprintf("- 💵 %.2f %s (%s, 📁 Kategoriya: %s)\n",
+				finalBotResponse += fmt.Sprintf("- 💵 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
 					expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
 			}
 			finalBotResponse += "\n"
@@ -307,7 +307,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 				finalBotResponse += "👥 Долги:\n"
 			}
 			for _, debt := range geminiResponse.UserDebts {
-				finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s, 💵 Miqdor: %.2f %s, 🔄 Turi: %s, 📅 Muddat: %s\n",
+				finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
 					debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 			}
 			finalBotResponse += "\n"
@@ -322,17 +322,94 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		}
 		h.logger.Warn("Gemini API returned no structured data or text", "chatID", chatId)
 	}
+	id := h.service.AI().SaveTemporary(fileURL, transcribedText,geminiResponse)
+	var approvedText, rejectedText string
+	if language == "uz" {
+		approvedText = "✅ Tasdiqlash"
+		rejectedText = "❌ Rad etish"
+	} else {
+		approvedText = "✅ Подтвердить"
+		rejectedText = "❌ Отклонить"
+	}
+
+	buttons := [][]models.InlineKeyboardButton{
+		{
+			{Text: approvedText, CallbackData: fmt.Sprintf("approve_%s", id)},
+			{Text: rejectedText, CallbackData: fmt.Sprintf("reject_%s", id)},
+		},
+	}
+
+	keyboard := models.InlineKeyboardMarkup{
+		InlineKeyboard: buttons,
+	}
 
 	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
 		ChatID:    chatId,
 		MessageID: doingMessage.ID,
 	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID:    chatId,
-		Text:      finalBotResponse,
-		ParseMode: "HTML",
+		ChatID:      chatId,
+		Text:        finalBotResponse,
+		ParseMode:   "HTML",
+		ReplyMarkup: keyboard,
 	})
 	if err != nil {
 		h.logger.Error("Error sending Gemini response to Telegram", "error", err, "chatID", chatId)
 	}
+}
+
+func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *models.Update) {
+	chatId := update.CallbackQuery.Message.Message.Chat.ID
+	messageId := update.CallbackQuery.Message.Message.ID
+	callbackData := update.CallbackQuery.Data
+	userId, _ := h.service.Authorization().UserId(strconv.FormatInt(chatId, 10))
+	language, _ := h.service.Authorization().UserLanguage(strconv.FormatInt(chatId, 10))
+
+	if strings.HasPrefix(callbackData, "approve_") {
+		id := strings.TrimPrefix(callbackData, "approve_")
+
+		if id == "" {
+			return
+		}
+		err := h.service.AI().CreateBase(id, userId)
+		if err != nil {
+			h.logger.Error("Failed to create base", "error", err, "userId", userId, "recordId", id)
+			return
+		}
+		msg := "✅ Ma'lumotlar muvaffaqiyatli qo'shildi!"
+		if language == "ru" {
+			msg = "✅ Данные успешно добавлены!"
+		}
+		_, err = b.EditMessageText(ctx, &bot.EditMessageTextParams{
+			ChatID:      chatId,
+			MessageID:   messageId,
+			Text:        msg,
+			ReplyMarkup: nil,
+		})
+		if err != nil {
+			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
+		}
+
+	} else if strings.HasPrefix(callbackData, "reject_") {
+		id := strings.TrimPrefix(callbackData, "reject_")
+		if id == "" {
+			return
+		}
+		h.service.AI().DeleteRecord(id)
+
+		msg := "❌ Ma'lumotlar qo'shilmadi."
+		if language == "ru" {
+			msg = "❌ Данные не были добавлены."
+		}
+		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+			ChatID:      chatId,
+			MessageID:   messageId,
+			Text:        msg,
+			ReplyMarkup: nil,
+		})
+		if err != nil {
+			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
+		}
+	}
+
 }

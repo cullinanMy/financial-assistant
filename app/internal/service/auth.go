@@ -105,6 +105,18 @@ func (b *AuthS) UserLanguage(chatID string) (string, error) {
 	}
 	return string(user.Language), nil
 }
+func (b *AuthS) UserId(chatID string) (string, error) {
+	user, err := b.repo.Authorization().UserExist(chatID)
+	if err != nil {
+		return "", err
+	}
+	if user == nil {
+		return "", nil
+	}
+	return user.ID, nil
+
+
+}
 func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot) *AuthS {
 	return &AuthS{
 		cfg:  cfg,

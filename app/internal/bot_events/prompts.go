@@ -23,7 +23,7 @@ The "dueDate" must follow the "YYYY-MM-DD" format.
 The "table" field should be set to "userIncomes",
 "userExpenses", or "userDebts" accordingly.
 Try to assign the most accurate category possible
-for each transaction.Respond only with a JSON object
+for each transaction.Respond only with a JSON object and words in Json shoulbe be in the same language as User text
 — no additional explanations. User text: %s`
 	return fmt.Sprintf(prompt, transcribedText)
 }
