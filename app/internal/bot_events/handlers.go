@@ -246,7 +246,10 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		return
 	}
 
-	h.logger.Info("Aisha successfully transcribed voice", "transcribedText", transcribedText, "chatID", chatId)
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: chatId,
+		Text:   "Aniqlangan matn:\n" + transcribedText,
+	})
 
 	if transcribedText == "" {
 		h.logger.Warn("Aisha returned empty transcribed text", "chatID", chatId)
