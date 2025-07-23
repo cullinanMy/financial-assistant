@@ -52,9 +52,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 
 	geminiPrompt := GetGeminiPromptForReport(text)
 	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
-	fmt.Println("111111111111")
-	fmt.Println(geminiResponse)
-	fmt.Println("222222222222")
+
 	if err != nil {
 		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatID)
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -133,6 +131,10 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 			keyboard := models.InlineKeyboardMarkup{
 				InlineKeyboard: buttons,
 			}
+			b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+				ChatID:    chatID,
+				MessageID: doingMessage.ID,
+			})
 
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 				ChatID:      chatID,
