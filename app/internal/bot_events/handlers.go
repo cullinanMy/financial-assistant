@@ -50,39 +50,11 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		Text:   doingText,
 	})
 
-	financialKeywords := []string{
-		"$", "usd", "uzs", "USD", "UZS", 
-		"qarz", "долг", 
-		"sotib oldim", "sotib olingan", "sotib olish", 
-		"купил", "куплено", "покупка",
-		"daromad", "daromadlar", "доход", "доходы", 
-		"xarajat", "xarajatlar", "расход", "расходы", 
-		"pul", "mablag'", "summa", 
-		"деньги", "сумма", "средства",
-	}
-
-	containsFinancialKeywords := false
-	textLower := strings.ToLower(text)
-	for _, keyword := range financialKeywords {
-		if strings.Contains(textLower, strings.ToLower(keyword)) {
-			containsFinancialKeywords = true
-			break
-		}
-	}
-
-	if !containsFinancialKeywords {
-		_, err := b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatID,
-			Text:   "Kechirasiz, bu buyruqni tushunmadim. Iltimos, menyudan foydalaning.",
-		})
-		if err != nil {
-			h.logger.Error("Error sending default message", "error", err, "chatID", chatID)
-		}
-		return
-	}
-
 	geminiPrompt := GetGeminiPromptForReport(text)
 	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
+	fmt.Println("111111111111")
+	fmt.Println(geminiResponse)
+	fmt.Println("222222222222")
 	if err != nil {
 		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatID)
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{

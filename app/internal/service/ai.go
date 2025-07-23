@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/filesystem"
@@ -28,7 +29,7 @@ func (a *AIS) SaveTemporary(file string, comment string, info *model.GeminiRespo
 	}
 
 	if len(info.UserIncomes) == 0 && len(info.UserExpenses) == 0 && len(info.UserDebts) == 0 {
-		return "No data provided in GeminiResponse"
+		return ""
 	}
 
 	jsonData, err := json.Marshal(info)
@@ -40,6 +41,8 @@ func (a *AIS) SaveTemporary(file string, comment string, info *model.GeminiRespo
 	if file != "" {
 		f, _ := filesystem.NewFileFromURL(context.Background(), file)
 		record.Set("audio", []*filesystem.File{f})
+	} else {
+		record.Set("audio", nil)
 	}
 
 	record.Set("comment", comment)
@@ -63,12 +66,13 @@ func (a *AIS) CreateBase(id string, userId string) error {
 
 	var data model.GeminiResponse
 	record.UnmarshalJSONField("info", &data)
-	
+
 	if data.UserIncomes == nil && data.UserExpenses == nil && data.UserDebts == nil {
 		return fmt.Errorf("no info data found")
 	}
 
 	for _, income := range data.UserIncomes {
+		categoryId := a.CategoryId(income.Category, userId)
 		incomeCollection, err := a.app.FindCollectionByNameOrId("userIncomes")
 		if err != nil {
 			return err
@@ -79,12 +83,14 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		incomeRecord.Set("currency", income.Currency)
 		incomeRecord.Set("forWhat", income.ForWhat)
 		incomeRecord.Set("essentials", id)
+		incomeRecord.Set("category", categoryId)
 		if err := a.app.Save(incomeRecord); err != nil {
 			return err
 		}
 	}
 
 	for _, expense := range data.UserExpenses {
+		categoryId := a.CategoryId(expense.Category, userId)
 		expenseCollection, err := a.app.FindCollectionByNameOrId("userExpenses")
 		if err != nil {
 			return err
@@ -95,15 +101,13 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		expenseRecord.Set("currency", expense.Currency)
 		expenseRecord.Set("forWhat", expense.ForWhat)
 		expenseRecord.Set("essentials", id)
+		expenseRecord.Set("category", categoryId)
 		if err := a.app.Save(expenseRecord); err != nil {
 			return err
 		}
 	}
 
 	for _, debt := range data.UserDebts {
-		fmt.Println("1111111111")
-		fmt.Println(id)
-		fmt.Println("222222222")
 		debtCollection, err := a.app.FindCollectionByNameOrId("userDebts")
 		if err != nil {
 			return err
@@ -115,16 +119,12 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		debtRecord.Set("currency", debt.Currency)
 		debtRecord.Set("type", debt.Type)
 		debtRecord.Set("essentials", id)
-		debtRecord.Set("dueDate", debt.DueDate)
+		debtRecord.Set("when", debt.DueDate)
 		if err := a.app.Save(debtRecord); err != nil {
 			return err
 		}
 	}
-
-	if err := a.DeleteRecord(id); err != nil {
-		return err
-	}
-
+	fmt.Println("keldiiii4")
 	return nil
 }
 
@@ -142,6 +142,29 @@ func (a *AIS) DeleteRecord(id string) error {
 		return fmt.Errorf("failed to delete temporary record: %v", err)
 	}
 	return nil
+}
+
+func (a *AIS) CategoryId(name string,userId string) string {
+	collection, err := a.app.FindCollectionByNameOrId("user_categories")
+	if err != nil {
+		return ""
+	}
+
+	record, err := a.app.FindFirstRecordByFilter(collection, "name={:name}", dbx.Params{
+		"name": name,
+	})
+	if err != nil {
+		newRecord := core.NewRecord(collection)
+		newRecord.Set("name", name)
+		newRecord.Set("user", userId)
+
+		if err := a.app.Save(newRecord); err != nil {
+			return ""
+		}
+		record = newRecord
+	}
+
+	return record.Id
 }
 
 func NewAIS(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) *AIS {
