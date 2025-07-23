@@ -63,9 +63,7 @@ func (a *AIS) CreateBase(id string, userId string) error {
 
 	var data model.GeminiResponse
 	record.UnmarshalJSONField("info", &data)
-	fmt.Println("3333333333")
-	fmt.Println(data)
-	fmt.Println("4444444444")
+	
 	if data.UserIncomes == nil && data.UserExpenses == nil && data.UserDebts == nil {
 		return fmt.Errorf("no info data found")
 	}
@@ -80,6 +78,7 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		incomeRecord.Set("amount", income.Amount)
 		incomeRecord.Set("currency", income.Currency)
 		incomeRecord.Set("forWhat", income.ForWhat)
+		incomeRecord.Set("essentials", id)
 		if err := a.app.Save(incomeRecord); err != nil {
 			return err
 		}
@@ -95,12 +94,16 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		expenseRecord.Set("amount", expense.Amount)
 		expenseRecord.Set("currency", expense.Currency)
 		expenseRecord.Set("forWhat", expense.ForWhat)
+		expenseRecord.Set("essentials", id)
 		if err := a.app.Save(expenseRecord); err != nil {
 			return err
 		}
 	}
 
 	for _, debt := range data.UserDebts {
+		fmt.Println("1111111111")
+		fmt.Println(id)
+		fmt.Println("222222222")
 		debtCollection, err := a.app.FindCollectionByNameOrId("userDebts")
 		if err != nil {
 			return err
@@ -111,6 +114,7 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		debtRecord.Set("amount", debt.Amount)
 		debtRecord.Set("currency", debt.Currency)
 		debtRecord.Set("type", debt.Type)
+		debtRecord.Set("essentials", id)
 		debtRecord.Set("dueDate", debt.DueDate)
 		if err := a.app.Save(debtRecord); err != nil {
 			return err
