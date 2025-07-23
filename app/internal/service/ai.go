@@ -36,8 +36,12 @@ func (a *AIS) SaveTemporary(file string, comment string, info *model.GeminiRespo
 		return fmt.Sprintf("Failed to convert info to JSON: %v", err)
 	}
 	record := core.NewRecord(collection)
-	f, _ := filesystem.NewFileFromURL(context.Background(), file)
-	record.Set("audio", []*filesystem.File{f})
+
+	if file != "" {
+		f, _ := filesystem.NewFileFromURL(context.Background(), file)
+		record.Set("audio", []*filesystem.File{f})
+	}
+
 	record.Set("comment", comment)
 	record.Set("info", jsonData)
 	err = a.app.Save(record)
@@ -56,7 +60,6 @@ func (a *AIS) CreateBase(id string, userId string) error {
 	if err != nil {
 		return err
 	}
-	
 
 	var data model.GeminiResponse
 	record.UnmarshalJSONField("info", &data)

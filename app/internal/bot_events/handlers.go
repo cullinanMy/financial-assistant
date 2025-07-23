@@ -34,15 +34,124 @@ func stripHTMLTags(htmlText string) string {
 func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	text := update.Message.Text
+	userChatIDStr := strconv.FormatInt(chatID, 10)
+	language, _ := h.service.Authorization().UserLanguage(userChatIDStr)
+	if language == "" {
+		language = "uz"
+	}
 
-	fmt.Printf("Noma'lum xabar qabul qilindi: %s (chatID: %d)\n", text, chatID)
+	doingText := "Bajarilmoqda..."
+	if language == "ru" {
+		doingText = "В процессе..."
+	}
 
-	_, err := b.SendMessage(ctx, &bot.SendMessageParams{
+	doingMessage, _ := b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: chatID,
+		Text:   doingText,
+	})
+
+	geminiPrompt := GetGeminiPromptForReport(text)
+	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
+	if err != nil {
+		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatID)
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatID,
+			Text:   "Iltimos malobiy malumotga ega xabar yuboring ",
+		})
+		return
+	}
+
+	var finalBotResponse string
+	if len(geminiResponse.UserIncomes) > 0 || len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
+		if language == "uz" {
+			finalBotResponse += "✅ Moliyaviy ma'lumotlar:\n"
+		} else {
+			finalBotResponse += "✅ Финансовые данные:\n"
+		}
+		finalBotResponse += "\n"
+
+		if len(geminiResponse.UserIncomes) > 0 {
+			if language == "uz" {
+				finalBotResponse += "✅ Daromadlar:\n"
+			} else {
+				finalBotResponse += "✅ Доходы:\n"
+			}
+			for _, income := range geminiResponse.UserIncomes {
+				finalBotResponse += fmt.Sprintf("- 💰 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
+					income.Amount, income.Currency, income.ForWhat, income.Category)
+			}
+			finalBotResponse += "\n"
+		}
+
+		if len(geminiResponse.UserExpenses) > 0 {
+			if language == "uz" {
+				finalBotResponse += "❌ Xarajatlar:\n"
+			} else {
+				finalBotResponse += "❌ Расходы:\n"
+			}
+			for _, expense := range geminiResponse.UserExpenses {
+				finalBotResponse += fmt.Sprintf("- 💵 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
+					expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+			}
+			finalBotResponse += "\n"
+		}
+
+		if len(geminiResponse.UserDebts) > 0 {
+			if language == "uz" {
+				finalBotResponse += "👥 Qarzlar:\n"
+			} else {
+				finalBotResponse += "👥 Долги:\n"
+			}
+			for _, debt := range geminiResponse.UserDebts {
+				finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+					debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+			}
+			finalBotResponse += "\n"
+		}
+
+		id := h.service.AI().SaveTemporary("", text, geminiResponse)
+		if id != "" {
+			var approvedText, rejectedText string
+			if language == "uz" {
+				approvedText = "✅ Tasdiqlash"
+				rejectedText = "❌ Rad etish"
+			} else {
+				approvedText = "✅ Подтвердить"
+				rejectedText = "❌ Отклонить"
+			}
+
+
+
+			
+			buttons := [][]models.InlineKeyboardButton{
+				{
+					{Text: approvedText, CallbackData: fmt.Sprintf("approve_%s", id)},
+					{Text: rejectedText, CallbackData: fmt.Sprintf("reject_%s", id)},
+				},
+			}
+
+			keyboard := models.InlineKeyboardMarkup{
+				InlineKeyboard: buttons,
+			}
+
+			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+				ChatID:      chatID,
+				Text:        finalBotResponse,
+				ReplyMarkup: keyboard,
+			})
+			return
+		}
+	}
+	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+		ChatID:    chatID,
+		MessageID: doingMessage.ID,
+	})
+	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatID,
 		Text:   "Kechirasiz, bu buyruqni tushunmadim. Iltimos, menyudan foydalaning.",
 	})
 	if err != nil {
-		fmt.Printf("Default handler: xabar yuborishda xato: %v\n", err)
+		h.logger.Error("Error sending default message", "error", err, "chatID", chatID)
 	}
 }
 
@@ -322,7 +431,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		}
 		h.logger.Warn("Gemini API returned no structured data or text", "chatID", chatId)
 	}
-	id := h.service.AI().SaveTemporary(fileURL, transcribedText,geminiResponse)
+	id := h.service.AI().SaveTemporary(fileURL, transcribedText, geminiResponse)
 	var approvedText, rejectedText string
 	if language == "uz" {
 		approvedText = "✅ Tasdiqlash"
