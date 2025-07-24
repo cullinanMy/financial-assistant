@@ -487,20 +487,27 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 			h.logger.Error("Failed to create base", "error", err, "userId", userId, "recordId", id)
 			return
 		}
+
+		_, err = b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
+			ChatID:      chatId,
+			MessageID:   messageId,
+			ReplyMarkup: nil,
+		})
+		if err != nil {
+			h.logger.Error("Error removing keyboard", "error", err, "chatID", chatId)
+		}
+
 		msg := "✅ Ma'lumotlar muvaffaqiyatli qo'shildi!"
 		if language == "ru" {
 			msg = "✅ Данные успешно добавлены!"
 		}
-		_, err = b.EditMessageText(ctx, &bot.EditMessageTextParams{
-			ChatID:      chatId,
-			MessageID:   messageId,
-			Text:        msg,
-			ReplyMarkup: nil,
+		_, err = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   msg,
 		})
 		if err != nil {
-			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
+			h.logger.Error("Error sending confirmation message", "error", err, "chatID", chatId)
 		}
-
 	} else if strings.HasPrefix(callbackData, "reject_") {
 		id := strings.TrimPrefix(callbackData, "reject_")
 		if id == "" {
