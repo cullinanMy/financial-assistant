@@ -13,9 +13,16 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 	"github.com/pocketbase/pocketbase"
+	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	"regexp"
 )
+func stripHTMLTags(htmlText string) string {
+	re := regexp.MustCompile("<[^>]*>")
+	return re.ReplaceAllString(htmlText, "")
+}
 
-func Daily(app *pocketbase.PocketBase, Bot *bot.Bot) func() {
+
+func Daily(app *pocketbase.PocketBase, Bot *bot.Bot, cfg *config.Config) func() {
 	return func() {
 		fmt.Println("Running Daily cron")
 
@@ -56,7 +63,7 @@ func Daily(app *pocketbase.PocketBase, Bot *bot.Bot) func() {
 		var photoData []byte
 		var photoErr error
 		if pictureFileName != "" {
-			fileURL := fmt.Sprintf("http://127.0.0.1:8090/api/files/cronTexts/%s/%s", recordID, pictureFileName)
+			fileURL := fmt.Sprintf(cfg.CronTexts.URL + "/%s/%s", recordID, pictureFileName)
 			resp, err := http.Get(fileURL)
 			if err != nil {
 				app.Logger().Error("Failed to download image", "error", err)
@@ -104,7 +111,7 @@ func Daily(app *pocketbase.PocketBase, Bot *bot.Bot) func() {
 						Filename: pictureFileName,
 						Data:     bytes.NewReader(photoData),
 					},
-					Caption: message,
+					Caption: stripHTMLTags(message),
 				})
 				if err != nil {
 					app.Logger().Error("Failed to send photo", "chat_id", chatID, "error", err)
@@ -113,7 +120,7 @@ func Daily(app *pocketbase.PocketBase, Bot *bot.Bot) func() {
 			} else {
 				_, err := Bot.SendMessage(context.Background(), &bot.SendMessageParams{
 					ChatID: chatID,
-					Text:   message,
+					Text:   stripHTMLTags(message),
 				})
 				if err != nil {
 					app.Logger().Error("Failed to send message", "chat_id", chatID, "error", err)

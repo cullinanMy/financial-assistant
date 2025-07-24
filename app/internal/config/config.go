@@ -17,12 +17,17 @@ type Config struct {
 	Bot         BotConfig `yaml:"bot"`
 	Aisha       AishaConfig
 	Gemini      GeminiConfig
+	CronTexts   CronTextsConfig
 }
 
 type GeminiConfig struct {
 	ApiKey string `env:"GEMINI_API_KEY" env-default:""`
 	ApiUrl string `env:"GEMINI_API_URL" env-default:""`
 }
+type CronTextsConfig struct {
+	URL string `env:"CRON_TEXTS_URL" env-default:""`
+}
+
 type BotConfig struct {
 	Token string `env:"BOT_TOKEN" env-default:""`
 }
