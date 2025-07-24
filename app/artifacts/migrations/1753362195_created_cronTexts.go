@@ -30,6 +30,17 @@ func init() {
 				{
 					"convertURLs": false,
 					"hidden": false,
+					"id": "editor2738947950",
+					"maxSize": 0,
+					"name": "uz",
+					"presentable": false,
+					"required": false,
+					"system": false,
+					"type": "editor"
+				},
+				{
+					"convertURLs": false,
+					"hidden": false,
 					"id": "editor2092928056",
 					"maxSize": 0,
 					"name": "ru",
@@ -37,6 +48,20 @@ func init() {
 					"required": false,
 					"system": false,
 					"type": "editor"
+				},
+				{
+					"hidden": false,
+					"id": "file383471497",
+					"maxSelect": 1,
+					"maxSize": 0,
+					"mimeTypes": [],
+					"name": "picture",
+					"presentable": false,
+					"protected": false,
+					"required": false,
+					"system": false,
+					"thumbs": [],
+					"type": "file"
 				},
 				{
 					"hidden": false,
