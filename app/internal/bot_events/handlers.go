@@ -109,13 +109,24 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		if len(geminiResponse.UserDebts) > 0 {
 			if language == "uz" {
 				finalBotResponse += "👥 Qarzlar:\n"
-				for _, debt := range geminiResponse.UserDebts {
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
-				}
 			} else {
 				finalBotResponse += "👥 Долги:\n"
-				for _, debt := range geminiResponse.UserDebts {
+			}
+			for _, debt := range geminiResponse.UserDebts {
+				if language == "uz" {
+					if debt.Type == "given" {
+						debt.Type = "berilgan"
+					} else {
+						debt.Type = "qabul qilingan"
+					}
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				} else {
+					if debt.Type == "given" {
+						debt.Type = "предоставлен"
+					} else {
+						debt.Type = "принято"
+					}
 					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 				}
@@ -480,13 +491,24 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		if len(geminiResponse.UserDebts) > 0 {
 			if language == "uz" {
 				finalBotResponse += "👥 Qarzlar:\n"
-				for _, debt := range geminiResponse.UserDebts {
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
-				}
 			} else {
 				finalBotResponse += "👥 Долги:\n"
-				for _, debt := range geminiResponse.UserDebts {
+			}
+			for _, debt := range geminiResponse.UserDebts {
+				if language == "uz" {
+					if debt.Type == "given" {
+						debt.Type = "berilgan"
+					} else {
+						debt.Type = "qabul qilingan"
+					}
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				} else {
+					if debt.Type == "given" {
+						debt.Type = "предоставлен"
+					} else {
+						debt.Type = "принято"
+					}
 					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 				}
@@ -494,7 +516,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 			finalBotResponse += "\n"
 		}
 
-		id := h.service.AI().SaveTemporary("",transcribedText, geminiResponse)
+		id := h.service.AI().SaveTemporary("", transcribedText, geminiResponse)
 		if id != "" {
 
 			buttons := [][]models.InlineKeyboardButton{
