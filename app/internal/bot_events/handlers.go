@@ -384,6 +384,21 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 		ParseMode: "Markdown",
 	})
 }
+func (h *BotEvent) handleAbout(ctx context.Context, b *bot.Bot, update *models.Update) {
+	chatId := update.Message.Chat.ID
+	strChatId := strconv.FormatInt(chatId, 10)
+
+	helpText := stripHTMLTags(h.getText(CompanyAbout, strChatId))
+	if helpText == "" {
+		helpText = HelpTextInfo
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:    chatId,
+		Text:      helpText,
+		ParseMode: "Markdown",
+	})
+}
 
 func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatId := update.Message.Chat.ID

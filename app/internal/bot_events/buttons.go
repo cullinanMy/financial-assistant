@@ -24,4 +24,5 @@ const (
 	ExtractedText   = "extracText"
 	SuccessText     = "successText"
 	ErrorText       = "errorText"
+	CompanyAbout    = "companyAbout"
 )
