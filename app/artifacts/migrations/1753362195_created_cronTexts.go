@@ -9,13 +9,6 @@ import (
 
 func init() {
 	m.Register(func(app core.App) error {
-		collection, err := app.FindCollectionByNameOrId("pbc_1601126458")
-		if err != nil {
-			return err
-		}
-
-		return app.Delete(collection)
-	}, func(app core.App) error {
 		jsonData := `{
 			"createRule": null,
 			"deleteRule": null,
@@ -37,9 +30,9 @@ func init() {
 				{
 					"convertURLs": false,
 					"hidden": false,
-					"id": "editor2092928056",
+					"id": "editor2738947950",
 					"maxSize": 0,
-					"name": "ru",
+					"name": "uz",
 					"presentable": false,
 					"required": false,
 					"system": false,
@@ -48,9 +41,9 @@ func init() {
 				{
 					"convertURLs": false,
 					"hidden": false,
-					"id": "editor2738947950",
+					"id": "editor2092928056",
 					"maxSize": 0,
-					"name": "uz",
+					"name": "ru",
 					"presentable": false,
 					"required": false,
 					"system": false,
@@ -107,5 +100,12 @@ func init() {
 		}
 
 		return app.Save(collection)
+	}, func(app core.App) error {
+		collection, err := app.FindCollectionByNameOrId("pbc_1601126458")
+		if err != nil {
+			return err
+		}
+
+		return app.Delete(collection)
 	})
 }
