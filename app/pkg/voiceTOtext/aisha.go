@@ -34,7 +34,6 @@ func NewClient(apiKey string, logger *slog.Logger, cfg *config.Config) *Client {
 	}
 }
 
-// isURL checks if the path is a URL
 func isURL(path string) bool {
 	u, err := url.Parse(path)
 	return err == nil && u.Scheme != "" && u.Host != ""
@@ -48,16 +47,14 @@ func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarizati
 	var fileName string
 
 	if isURL(audioPath) {
-		// Download from URL
 		resp, err := http.Get(audioPath)
 		if err != nil {
 			return "", fmt.Errorf("failed to download audio from URL: %w", err)
 		}
 		defer resp.Body.Close()
 		fileReader = io.NopCloser(resp.Body)
-		fileName = filepath.Base(resp.Request.URL.Path) // get filename from URL path
+		fileName = filepath.Base(resp.Request.URL.Path) 
 	} else {
-		// Open local file
 		file, err := os.Open(audioPath)
 		if err != nil {
 			return "", fmt.Errorf("failed to open local audio file: %w", err)
@@ -117,7 +114,6 @@ func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarizati
 		return "", fmt.Errorf("failed to decode STT response: %w", err)
 	}
 
-	fmt.Println("come 95")
 
 	return sttResp.Transcript, nil
 }

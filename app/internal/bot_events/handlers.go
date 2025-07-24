@@ -10,6 +10,7 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
+	"golang.org/x/net/html"
 )
 
 func (h *BotEvent) getBtn(s string, chatid string) string {
@@ -28,7 +29,11 @@ func (h *BotEvent) getText(s string, chatid string) string {
 }
 func stripHTMLTags(htmlText string) string {
 	re := regexp.MustCompile("<[^>]*>")
-	return re.ReplaceAllString(htmlText, "")
+	textWithoutTags := re.ReplaceAllString(htmlText, "")
+
+	cleanText := html.UnescapeString(textWithoutTags)
+
+	return cleanText
 }
 
 func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -40,11 +45,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		language = "uz"
 	}
 
-	doingText := "Bajarilmoqda..."
-	if language == "ru" {
-		doingText = "В процессе..."
-	}
-
+	doingText := stripHTMLTags(h.getText(ExcutingText, userChatIDStr))
 	doingMessage, _ := b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatID,
 		Text:   doingText,
@@ -52,12 +53,12 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 
 	geminiPrompt := GetGeminiPromptForReport(text)
 	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
-
+	financialText := stripHTMLTags(h.getText(FinancialText, userChatIDStr))
 	if err != nil {
 		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatID)
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatID,
-			Text:   "Iltimos moliyaviy ma'lumotga ega xabar yuboring ",
+			Text:   financialText,
 		})
 		return
 	}
@@ -74,12 +75,16 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		if len(geminiResponse.UserIncomes) > 0 {
 			if language == "uz" {
 				finalBotResponse += "✅ Daromadlar:\n"
+				for _, income := range geminiResponse.UserIncomes {
+					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %.2f\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						income.Amount, income.Currency, income.ForWhat, income.Category)
+				}
 			} else {
 				finalBotResponse += "✅ Доходы:\n"
-			}
-			for _, income := range geminiResponse.UserIncomes {
-				finalBotResponse += fmt.Sprintf("- 💰 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
-					income.Amount, income.Currency, income.ForWhat, income.Category)
+				for _, income := range geminiResponse.UserIncomes {
+					finalBotResponse += fmt.Sprintf("- 💰 Сумма %.2f\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
+						income.Amount, income.Currency, income.ForWhat, income.Category)
+				}
 			}
 			finalBotResponse += "\n"
 		}
@@ -87,12 +92,16 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		if len(geminiResponse.UserExpenses) > 0 {
 			if language == "uz" {
 				finalBotResponse += "❌ Xarajatlar:\n"
+				for _, expense := range geminiResponse.UserExpenses {
+					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %.2f\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				}
 			} else {
 				finalBotResponse += "❌ Расходы:\n"
-			}
-			for _, expense := range geminiResponse.UserExpenses {
-				finalBotResponse += fmt.Sprintf("- 💵 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
-					expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				for _, expense := range geminiResponse.UserExpenses {
+					finalBotResponse += fmt.Sprintf("- 💵Сумма %.2f\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
+						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				}
 			}
 			finalBotResponse += "\n"
 		}
@@ -100,31 +109,27 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		if len(geminiResponse.UserDebts) > 0 {
 			if language == "uz" {
 				finalBotResponse += "👥 Qarzlar:\n"
+				for _, debt := range geminiResponse.UserDebts {
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				}
 			} else {
 				finalBotResponse += "👥 Долги:\n"
-			}
-			for _, debt := range geminiResponse.UserDebts {
-				finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-					debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				for _, debt := range geminiResponse.UserDebts {
+					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				}
 			}
 			finalBotResponse += "\n"
 		}
 
 		id := h.service.AI().SaveTemporary("", text, geminiResponse)
 		if id != "" {
-			var approvedText, rejectedText string
-			if language == "uz" {
-				approvedText = "✅ Tasdiqlash"
-				rejectedText = "❌ Rad etish"
-			} else {
-				approvedText = "✅ Подтвердить"
-				rejectedText = "❌ Отклонить"
-			}
 
 			buttons := [][]models.InlineKeyboardButton{
 				{
-					{Text: approvedText, CallbackData: fmt.Sprintf("approve_%s", id)},
-					{Text: rejectedText, CallbackData: fmt.Sprintf("reject_%s", id)},
+					{Text: h.getBtn(ApprovedText, userChatIDStr), CallbackData: fmt.Sprintf("approve_%s", id)},
+					{Text: h.getBtn(RejectedText, userChatIDStr), CallbackData: fmt.Sprintf("reject_%s", id)},
 				},
 			}
 
@@ -150,7 +155,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatID,
-		Text:   "Iltimos moliyaviy ma'lumotga ega xabar yuboring.",
+		Text:   stripHTMLTags(h.getText(FinancialText, userChatIDStr)),
 	})
 	if err != nil {
 		h.logger.Error("Error sending default message", "error", err, "chatID", chatID)
@@ -162,7 +167,7 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 	strchatId := strconv.FormatInt(chatID, 10)
 	webAppURL := fmt.Sprintf("https://buyur.yurtal.tech/register/?chat_id=%s", strchatId)
 
-	isUser, lang := h.service.Authorization().UserExist(strchatId)
+	isUser, lang, phone := h.service.Authorization().UserExist(strchatId)
 
 	if !isUser {
 		err := h.service.Authorization().CreateUser(strchatId)
@@ -209,6 +214,24 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 			ReplyMarkup: keyboard,
 		})
 
+	} else if !phone {
+		phoneNumberRequest := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
+
+		keyboard := models.ReplyKeyboardMarkup{
+			Keyboard: [][]models.KeyboardButton{
+				{
+					{Text: h.getBtn(phoneNumber, strchatId), RequestContact: true},
+				},
+			},
+			ResizeKeyboard:  true,
+			OneTimeKeyboard: true,
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        phoneNumberRequest,
+			ReplyMarkup: keyboard,
+		})
 	} else {
 
 		text := stripHTMLTags(h.getText(MenuStart, strchatId))
@@ -253,15 +276,59 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 	err := h.service.Authorization().UserUpdate(strchatId, "language", selectedLang)
 	if err != nil {
 		fmt.Printf("handleLanguageSelection: failed to update user language: %v\n", err)
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatID,
-			Text:   "An error occurred while setting your language. Please try again.",
-		})
 		return
 	}
 
 	fmt.Printf("User %s selected language: %s\n", strchatId, selectedLang)
 
+	phoneNumberRequestText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
+
+	keyboard := models.ReplyKeyboardMarkup{
+		Keyboard: [][]models.KeyboardButton{
+			{
+				{Text: h.getBtn(phoneNumber, strchatId), RequestContact: true},
+			},
+		},
+		ResizeKeyboard:  true,
+		OneTimeKeyboard: true,
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:      chatID,
+		Text:        phoneNumberRequestText,
+		ReplyMarkup: keyboard,
+	})
+}
+
+func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
+	chatID := update.Message.Chat.ID
+	strchatId := strconv.FormatInt(chatID, 10)
+	language, _ := h.service.Authorization().UserLanguage(strchatId)
+
+	if update.Message.Contact == nil {
+		var errorMessage string
+		if language == "uz" {
+			errorMessage = "Iltimos, asl telefon raqamingizni yuboring"
+		} else {
+			errorMessage = "Пожалуйста, отправьте свой номер телефона"
+		}
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        errorMessage,
+			ReplyMarkup: &models.ReplyKeyboardRemove{},
+		})
+		return
+	}
+
+	phoneNumber := update.Message.Contact.PhoneNumber
+
+	err := h.service.Authorization().UserUpdate(strchatId, "phone", phoneNumber)
+	if err != nil {
+		fmt.Printf("handlePhoneNumber: failed to update user phone number: %v\n", err)
+		return
+	}
+
+	confirmationText := stripHTMLTags(h.getText(ConfirmPhone, strchatId))
 	webAppURL := fmt.Sprintf("https://buyur.yurtal.tech/register/?chat_id=%s", strchatId)
 	text := stripHTMLTags(h.getText(MenuStart, strchatId))
 
@@ -276,13 +343,6 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 	keyboard := models.ReplyKeyboardMarkup{
 		Keyboard:       buttons,
 		ResizeKeyboard: true,
-	}
-
-	var confirmationText string
-	if selectedLang == "uz" {
-		confirmationText = "Til muvaffaqiyatli tanlandi: O'zbekcha."
-	} else {
-		confirmationText = "Язык успешно выбран: Русский."
 	}
 
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -302,8 +362,8 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 	chatId := update.Message.Chat.ID
 	strChatId := strconv.FormatInt(chatId, 10)
 
-	helpText, err := h.service.Button().Get(CompanyInfo, strChatId)
-	if err != nil {
+	helpText := stripHTMLTags(h.getText(CompanyInfo, strChatId))
+	if helpText == "" {
 		helpText = HelpTextInfo
 	}
 
@@ -317,11 +377,12 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
+	strChatId := strconv.FormatInt(chatId, 10)
 
 	if voice.Duration > MaxVoiceDuration {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatId,
-			Text:   "Yuborilgan xabar uzun, maxsimum 25s joiz", // TODO: text fix
+			Text:   stripHTMLTags(h.getText(VoiceLimit, strChatId)),
 		})
 		return
 	}
@@ -333,10 +394,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		language = "uz"
 	}
 
-	doingText := "Bajarilmoqda..."
-	if language == "ru" {
-		doingText = "В процессе..."
-	}
+	doingText := stripHTMLTags(h.getText(ExcutingText, strChatId))
 
 	doingMessage, _ := b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatId,
@@ -357,10 +415,10 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		h.logger.Error("Error transcribing voice with Aisha", "error", err, "chatID", chatId)
 		return
 	}
-
+	extracText := stripHTMLTags(h.getText(ExtractedText, strChatId))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatId,
-		Text:   "Aniqlangan matn:\n" + transcribedText,
+		Text:   extracText + ":\n" + transcribedText,
 	})
 
 	if transcribedText == "" {
@@ -388,12 +446,16 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		if len(geminiResponse.UserIncomes) > 0 {
 			if language == "uz" {
 				finalBotResponse += "✅ Daromadlar:\n"
+				for _, income := range geminiResponse.UserIncomes {
+					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %.2f\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						income.Amount, income.Currency, income.ForWhat, income.Category)
+				}
 			} else {
 				finalBotResponse += "✅ Доходы:\n"
-			}
-			for _, income := range geminiResponse.UserIncomes {
-				finalBotResponse += fmt.Sprintf("- 💰 %.2f %s (%s, 📁 Kategoriya: %s)\n",
-					income.Amount, income.Currency, income.ForWhat, income.Category)
+				for _, income := range geminiResponse.UserIncomes {
+					finalBotResponse += fmt.Sprintf("- 💰 Сумма %.2f\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
+						income.Amount, income.Currency, income.ForWhat, income.Category)
+				}
 			}
 			finalBotResponse += "\n"
 		}
@@ -401,12 +463,16 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		if len(geminiResponse.UserExpenses) > 0 {
 			if language == "uz" {
 				finalBotResponse += "❌ Xarajatlar:\n"
+				for _, expense := range geminiResponse.UserExpenses {
+					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %.2f\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				}
 			} else {
 				finalBotResponse += "❌ Расходы:\n"
-			}
-			for _, expense := range geminiResponse.UserExpenses {
-				finalBotResponse += fmt.Sprintf("- 💵 %.2f\n- %s\n- %s\n- 📁 Kategoriya: %s\n",
-					expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				for _, expense := range geminiResponse.UserExpenses {
+					finalBotResponse += fmt.Sprintf("- 💵Сумма %.2f\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
+						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+				}
 			}
 			finalBotResponse += "\n"
 		}
@@ -414,58 +480,56 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		if len(geminiResponse.UserDebts) > 0 {
 			if language == "uz" {
 				finalBotResponse += "👥 Qarzlar:\n"
+				for _, debt := range geminiResponse.UserDebts {
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				}
 			} else {
 				finalBotResponse += "👥 Долги:\n"
-			}
-			for _, debt := range geminiResponse.UserDebts {
-				finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-					debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				for _, debt := range geminiResponse.UserDebts {
+					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
+						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+				}
 			}
 			finalBotResponse += "\n"
 		}
-	}
 
-	if finalBotResponse == "" {
-		if language == "uz" {
-			finalBotResponse = "Gemini API'dan hech qanday ma'lumot olib bo'lmadi. Iltimos, boshqacha so'zlar bilan urinib ko'ring."
-		} else {
-			finalBotResponse = "Gemini API не вернул никаких данных. Пожалуйста, попробуйте сформулировать запрос иначе."
+		id := h.service.AI().SaveTemporary("",transcribedText, geminiResponse)
+		if id != "" {
+
+			buttons := [][]models.InlineKeyboardButton{
+				{
+					{Text: h.getBtn(ApprovedText, userChatIDStr), CallbackData: fmt.Sprintf("approve_%s", id)},
+					{Text: h.getBtn(RejectedText, userChatIDStr), CallbackData: fmt.Sprintf("reject_%s", id)},
+				},
+			}
+
+			keyboard := models.InlineKeyboardMarkup{
+				InlineKeyboard: buttons,
+			}
+			b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+				ChatID:    chatId,
+				MessageID: doingMessage.ID,
+			})
+
+			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+				ChatID:      chatId,
+				Text:        finalBotResponse,
+				ReplyMarkup: keyboard,
+			})
+			return
 		}
-		h.logger.Warn("Gemini API returned no structured data or text", "chatID", chatId)
 	}
-	id := h.service.AI().SaveTemporary(fileURL, transcribedText, geminiResponse)
-	var approvedText, rejectedText string
-	if language == "uz" {
-		approvedText = "✅ Tasdiqlash"
-		rejectedText = "❌ Rad etish"
-	} else {
-		approvedText = "✅ Подтвердить"
-		rejectedText = "❌ Отклонить"
-	}
-
-	buttons := [][]models.InlineKeyboardButton{
-		{
-			{Text: approvedText, CallbackData: fmt.Sprintf("approve_%s", id)},
-			{Text: rejectedText, CallbackData: fmt.Sprintf("reject_%s", id)},
-		},
-	}
-
-	keyboard := models.InlineKeyboardMarkup{
-		InlineKeyboard: buttons,
-	}
-
 	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
 		ChatID:    chatId,
 		MessageID: doingMessage.ID,
 	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID:      chatId,
-		Text:        finalBotResponse,
-		ParseMode:   "HTML",
-		ReplyMarkup: keyboard,
+		ChatID: chatId,
+		Text:   stripHTMLTags(h.getText(FinancialText, userChatIDStr)),
 	})
 	if err != nil {
-		h.logger.Error("Error sending Gemini response to Telegram", "error", err, "chatID", chatId)
+		h.logger.Error("Error sending default message", "error", err, "chatID", chatId)
 	}
 }
 
@@ -474,7 +538,6 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 	messageId := update.CallbackQuery.Message.Message.ID
 	callbackData := update.CallbackQuery.Data
 	userId, _ := h.service.Authorization().UserId(strconv.FormatInt(chatId, 10))
-	language, _ := h.service.Authorization().UserLanguage(strconv.FormatInt(chatId, 10))
 
 	if strings.HasPrefix(callbackData, "approve_") {
 		id := strings.TrimPrefix(callbackData, "approve_")
@@ -497,10 +560,7 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 			h.logger.Error("Error removing keyboard", "error", err, "chatID", chatId)
 		}
 
-		msg := "✅ Ma'lumotlar muvaffaqiyatli qo'shildi!"
-		if language == "ru" {
-			msg = "✅ Данные успешно добавлены!"
-		}
+		msg := stripHTMLTags(h.getText(SuccessText, strconv.FormatInt(chatId, 10)))
 		_, err = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatId,
 			Text:   msg,
@@ -515,10 +575,7 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 		}
 		h.service.AI().DeleteRecord(id)
 
-		msg := "❌ Ma'lumotlar qo'shilmadi."
-		if language == "ru" {
-			msg = "❌ Данные не были добавлены."
-		}
+		msg := stripHTMLTags(h.getText(ErrorText, strconv.FormatInt(chatId, 10)))
 		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
 			ChatID:      chatId,
 			MessageID:   messageId,

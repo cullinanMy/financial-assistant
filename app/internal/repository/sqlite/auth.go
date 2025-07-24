@@ -19,8 +19,7 @@ type AuthorizationSqlite struct {
 func (b *AuthorizationSqlite) UserExist(chatID string) (*model.User, error) {
 	var user model.User
 	queryStr := fmt.Sprintf(`
-		SELECT id, email, password, chatId, name, 
-               phoneNumber, verified, language
+		SELECT id, email, password, chatId, name, phone, verified, language
         FROM %s
         WHERE chatId = {:chatId}`, model.UsersCollection)
 
@@ -51,7 +50,7 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 		"verified":        true,
 		"name":            true,
 		"language":        true,
-		"phoneNumber":     true,
+		"phone":           true,
 		"isPaid":          true,
 	}
 	if value == "" {
@@ -129,19 +128,19 @@ func (b *AuthorizationSqlite) CreateUser(chatID string) error {
 	tokenKey := tokenUUID.String()
 
 	queryStr := fmt.Sprintf(`
-		INSERT INTO %s (email, password, chatId, name, phoneNumber, verified, language, tokenKey)
-		VALUES ({:email}, {:password}, {:chatId}, {:name}, {:phoneNumber}, {:verified}, {:language}, {:tokenKey})`, model.UsersCollection)
+		INSERT INTO %s (email, password, chatId, name, phone, verified, language, tokenKey)
+		VALUES ({:email}, {:password}, {:chatId}, {:name}, {:phone}, {:verified}, {:language}, {:tokenKey})`, model.UsersCollection)
 
 	_, err = b.db.NewQuery(queryStr).
 		Bind(dbx.Params{
-			"email":       chatID + "@gmail.com",
-			"password":    chatID,
-			"chatId":      chatID,
-			"name":        "",
-			"phoneNumber": "",
-			"verified":    false,
-			"language":    "",
-			"tokenKey":    tokenKey,
+			"email":    chatID + "@gmail.com",
+			"password": chatID,
+			"chatId":   chatID,
+			"name":     "",
+			"phone":    "",
+			"verified": false,
+			"language": "",
+			"tokenKey": tokenKey,
 		}).Execute()
 
 	if err != nil {

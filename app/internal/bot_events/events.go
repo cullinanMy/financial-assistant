@@ -40,12 +40,16 @@ func New(logger *slog.Logger, bot *bot.Bot, service service.I, cfg *config.Confi
 func matchVoiceOnly(update *models.Update) bool {
 	return update.Message != nil && update.Message.Voice != nil
 }
+func matchContactOnly(update *models.Update) bool {
+	return update.Message != nil && update.Message.Contact != nil
+}
 
 func (h *BotEvent) Register(ctx context.Context) {
 	h.bot.RegisterHandlerMatchFunc(matchVoiceOnly, h.handleVoice)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "/start", bot.MatchTypeExact, h.handleStart)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, UzbLanguage, bot.MatchTypeExact, h.handleLanguageSelection)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, RusLanguage, bot.MatchTypeExact, h.handleLanguageSelection)
+	h.bot.RegisterHandlerMatchFunc(matchContactOnly, h.handlePhoneNumber)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "/help", bot.MatchTypeExact, h.handleHelp)
 	h.bot.RegisterHandler(bot.HandlerTypeCallbackQueryData, "", bot.MatchTypePrefix, h.handleCallbackQuery)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "", bot.MatchTypePrefix, h.handleDefault)

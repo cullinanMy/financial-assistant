@@ -10,10 +10,10 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
+	_"gitlab.yurtal.tech/company/hisobai/internal/model"
 	"gitlab.yurtal.tech/company/hisobai/internal/repository"
 	otp "gitlab.yurtal.tech/company/hisobai/pkg/otp"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
-	"gitlab.yurtal.tech/company/hisobai/internal/model"
 )
 
 type AuthS struct {
@@ -66,21 +66,23 @@ func (b *AuthS) AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error {
 
 	return nil
 }
-func (b *AuthS) UserExist(chatID string) (bool, bool) {
-	user, err := b.repo.Authorization().UserExist(chatID)
+func (b *AuthS) UserExist(chatID string) (bool, bool, bool) {
+    user, err := b.repo.Authorization().UserExist(chatID)
 
-	if err != nil {
-		return false, false
-	}
-	if user == nil {
-		log.Printf("No user found for chatID: %s", chatID)
-		return false, false
-	}
-	if user.Language == model.LanguageRU || user.Language ==model.LanguageUZ {
-		return true, true
-	}
-	return true, false
+    if err != nil {
+        return false, false, false
+    }
+    if user == nil {
+        log.Printf("No user found for chatID: %s", chatID)
+        return false, false, false
+    }
 
+    hasLanguage := user.Language != ""
+    hasPhone := user.Phone != ""
+	fmt.Println("111111111")
+	fmt.Println(user)
+     fmt.Println(hasLanguage, hasPhone)
+    return true, hasLanguage, hasPhone
 }
 
 func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error {
@@ -114,7 +116,6 @@ func (b *AuthS) UserId(chatID string) (string, error) {
 		return "", nil
 	}
 	return user.ID, nil
-
 
 }
 func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot) *AuthS {
