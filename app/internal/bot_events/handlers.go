@@ -314,18 +314,13 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	language, _ := h.service.Authorization().UserLanguage(strchatId)
+		
+	ErrorText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
 
 	if update.Message.Contact == nil {
-		var errorMessage string
-		if language == "uz" {
-			errorMessage = "Iltimos, asl telefon raqamingizni yuboring"
-		} else {
-			errorMessage = "Пожалуйста, отправьте свой номер телефона"
-		}
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        errorMessage,
+			Text:        ErrorText,
 			ReplyMarkup: &models.ReplyKeyboardRemove{},
 		})
 		return
