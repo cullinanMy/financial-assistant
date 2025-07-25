@@ -12,8 +12,8 @@ import (
 	"github.com/go-telegram/bot/models"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"gitlab.yurtal.tech/company/hisobai/internal/service"
-	"gitlab.yurtal.tech/company/hisobai/pkg/voicetotext"
 	ai "gitlab.yurtal.tech/company/hisobai/pkg/ai"
+	"gitlab.yurtal.tech/company/hisobai/pkg/voice2text"
 )
 
 type BotEvent struct {
@@ -22,7 +22,7 @@ type BotEvent struct {
 	bot               *bot.Bot
 	cfg               *config.Config
 	httpClient        *http.Client
-	voicetotextClient *voicetotext.Client
+	voicetotextClient *voice2text.Client
 	geminiClient      *ai.Client
 }
 
@@ -33,7 +33,7 @@ func New(logger *slog.Logger, bot *bot.Bot, service service.I, cfg *config.Confi
 		bot:               bot,
 		cfg:               cfg,
 		httpClient:        &http.Client{Timeout: 60 * time.Second},
-		voicetotextClient: voicetotext.NewClient(cfg.Aisha.ApiKey, logger, cfg),
+		voicetotextClient: voice2text.NewClient(cfg.Aisha.ApiKey, logger, cfg),
 		geminiClient:      geminiClient,
 	}
 }
@@ -79,4 +79,3 @@ func (h *BotEvent) Register(ctx context.Context) {
 	h.bot.RegisterHandler(bot.HandlerTypeCallbackQueryData, "", bot.MatchTypePrefix, h.handleCallbackQuery)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "", bot.MatchTypePrefix, h.handleDefault)
 }
-

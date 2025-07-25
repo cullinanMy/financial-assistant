@@ -1,4 +1,4 @@
-package voicetotext
+package voice2text
 
 import (
 	"bytes"
@@ -53,7 +53,7 @@ func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarizati
 		}
 		defer resp.Body.Close()
 		fileReader = io.NopCloser(resp.Body)
-		fileName = filepath.Base(resp.Request.URL.Path) 
+		fileName = filepath.Base(resp.Request.URL.Path)
 	} else {
 		file, err := os.Open(audioPath)
 		if err != nil {
@@ -113,7 +113,6 @@ func (c *Client) TranscribeAudio(audioPath string, language string, hasDiarizati
 	if err := json.Unmarshal(bodyBytes, &sttResp); err != nil {
 		return "", fmt.Errorf("failed to decode STT response: %w", err)
 	}
-
 
 	return sttResp.Transcript, nil
 }
