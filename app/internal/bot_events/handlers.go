@@ -326,7 +326,7 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-		
+
 	ErrorText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
 
 	if update.Message.Contact == nil {
@@ -456,6 +456,28 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		})
 		return
 	}
+
+	if transcribedText == "" || strings.TrimSpace(transcribedText) == "" {
+		h.logger.Warn("No speech detected in audio message", "chatID", chatId)
+		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+			ChatID:    chatId,
+			MessageID: doingMessage.ID,
+		})
+
+		var noSpeechMessage string
+		if language == "uz" {
+			noSpeechMessage = "❌ Ovozli xabarda hech qanday nutq topilmadi. Iltimos, aniqroq gapiring yoki matn yuboring."
+		} else {
+			noSpeechMessage = "❌ В голосовом сообщении не обнаружено речи. Пожалуйста, говорите четче или отправьте текст."
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   noSpeechMessage,
+		})
+		return
+	}
+
 	extracText := stripHTMLTags(h.getText(ExtractedText, strChatId))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatId,
