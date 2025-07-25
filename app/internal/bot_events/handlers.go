@@ -113,19 +113,31 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 				finalBotResponse += "👥 Долги:\n"
 			}
 			for _, debt := range geminiResponse.UserDebts {
+				fmt.Println("11111111")
+				fmt.Println(debt.DueDate)
+				fmt.Println("22222222")
 				if language == "uz" {
 					if debt.Type == "given" {
 						debt.Type = "berilgan"
 					} else {
 						debt.Type = "qabul qilingan"
 					}
+					if debt.DueDate == "" {
+						debt.DueDate = "Aniq emas"
+					}
 					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 				} else {
+					fmt.Println("11111111")
+					fmt.Println(debt.DueDate)
+					fmt.Println("22222222")
 					if debt.Type == "given" {
 						debt.Type = "предоставлен"
 					} else {
 						debt.Type = "принято"
+					}
+					if debt.DueDate == "" {
+						debt.DueDate = "Без срока"
 					}
 					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
@@ -434,6 +446,14 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	transcribedText, err := h.voicetotextClient.TranscribeAudio(fileURL, language, false)
 	if err != nil {
 		h.logger.Error("Error transcribing voice with Aisha", "error", err, "chatID", chatId)
+		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+			ChatID:    chatId,
+			MessageID: doingMessage.ID,
+		})
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   stripHTMLTags(h.getText(FinancialText, strChatId)),
+		})
 		return
 	}
 	extracText := stripHTMLTags(h.getText(ExtractedText, strChatId))
@@ -444,6 +464,14 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 
 	if transcribedText == "" {
 		h.logger.Warn("Aisha returned empty transcribed text", "chatID", chatId)
+		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+			ChatID:    chatId,
+			MessageID: doingMessage.ID,
+		})
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   stripHTMLTags(h.getText(FinancialText, strChatId)),
+		})
 		return
 	}
 
@@ -505,19 +533,32 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 				finalBotResponse += "👥 Долги:\n"
 			}
 			for _, debt := range geminiResponse.UserDebts {
+				fmt.Println("11111111")
+				fmt.Println(debt.DueDate)
+				fmt.Println("22222222")
 				if language == "uz" {
 					if debt.Type == "given" {
 						debt.Type = "berilgan"
 					} else {
 						debt.Type = "qabul qilingan"
 					}
+					if debt.DueDate == "" {
+						debt.DueDate = "Aniq emas"
+					}
 					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 				} else {
+					fmt.Println("11111111")
+					fmt.Println(debt.DueDate)
+					fmt.Println("22222222")
+
 					if debt.Type == "given" {
 						debt.Type = "предоставлен"
 					} else {
 						debt.Type = "принято"
+					}
+					if debt.DueDate == "" {
+						debt.DueDate = "Без срока"
 					}
 					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
