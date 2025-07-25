@@ -42,12 +42,32 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 	userChatIDStr := strconv.FormatInt(chatID, 10)
     isUser, lang, phone := h.service.Authorization().UserExist(userChatIDStr)
 
-	if !isUser || !lang {
+	if !isUser {
 		err := h.service.Authorization().CreateUser(userChatIDStr)
 		if err != nil {
 			fmt.Printf("handleStart: failed to create user: %v\n", err)
 			return
 		}
+		buttons := [][]models.KeyboardButton{
+			{
+				{Text: UzbLanguage},
+				{Text: RusLanguage},
+			},
+		}
+
+		keyboard := models.ReplyKeyboardMarkup{
+			Keyboard:       buttons,
+			ResizeKeyboard: true,
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        ChooseLanguages,
+			ParseMode:   "Markdown",
+			ReplyMarkup: keyboard,
+		})
+		return
+	} else if !lang {
 		buttons := [][]models.KeyboardButton{
 			{
 				{Text: UzbLanguage},
@@ -374,7 +394,54 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
+	isUser, lang,_ := h.service.Authorization().UserExist(strchatId)
 
+	if !isUser {
+		err := h.service.Authorization().CreateUser(strchatId)
+		if err != nil {
+			fmt.Printf("handleStart: failed to create user: %v\n", err)
+			return
+		}
+		buttons := [][]models.KeyboardButton{
+			{
+				{Text: UzbLanguage},
+				{Text: RusLanguage},
+			},
+		}
+
+		keyboard := models.ReplyKeyboardMarkup{
+			Keyboard:       buttons,
+			ResizeKeyboard: true,
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        ChooseLanguages,
+			ParseMode:   "Markdown",
+			ReplyMarkup: keyboard,
+		})
+		return
+	} else if !lang {
+		buttons := [][]models.KeyboardButton{
+			{
+				{Text: UzbLanguage},
+				{Text: RusLanguage},
+			},
+		}
+
+		keyboard := models.ReplyKeyboardMarkup{
+			Keyboard:       buttons,
+			ResizeKeyboard: true,
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatID,
+			Text:        ChooseLanguages,
+			ParseMode:   "Markdown",
+			ReplyMarkup: keyboard,
+		})
+		return
+	}
 	ErrorText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
 
 	if update.Message.Contact == nil {
@@ -461,12 +528,32 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	strChatId := strconv.FormatInt(chatId, 10)
 	isUser, lang, phone := h.service.Authorization().UserExist(strChatId)
 
-	if !isUser || !lang {
+	if !isUser {
 		err := h.service.Authorization().CreateUser(strChatId)
 		if err != nil {
 			fmt.Printf("handleStart: failed to create user: %v\n", err)
 			return
 		}
+		buttons := [][]models.KeyboardButton{
+			{
+				{Text: UzbLanguage},
+				{Text: RusLanguage},
+			},
+		}
+
+		keyboard := models.ReplyKeyboardMarkup{
+			Keyboard:       buttons,
+			ResizeKeyboard: true,
+		}
+
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID:      chatId,
+			Text:        ChooseLanguages,
+			ParseMode:   "Markdown",
+			ReplyMarkup: keyboard,
+		})
+		return
+	} else if !lang {
 		buttons := [][]models.KeyboardButton{
 			{
 				{Text: UzbLanguage},
