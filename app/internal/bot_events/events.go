@@ -12,8 +12,8 @@ import (
 	"github.com/go-telegram/bot/models"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"gitlab.yurtal.tech/company/hisobai/internal/service"
+	"gitlab.yurtal.tech/company/hisobai/pkg/voicetotext"
 	ai "gitlab.yurtal.tech/company/hisobai/pkg/ai"
-	voicetotext "gitlab.yurtal.tech/company/hisobai/pkg/voicetotext"
 )
 
 type BotEvent struct {
