@@ -764,7 +764,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 			finalBotResponse += "\n"
 		}
 
-		id := h.service.AI().SaveTemporary("", transcribedText, geminiResponse)
+		id := h.service.AI().SaveTemporary(fileURL, transcribedText, geminiResponse)
 		if id != "" {
 
 			buttons := [][]models.InlineKeyboardButton{
