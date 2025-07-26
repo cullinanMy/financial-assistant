@@ -462,7 +462,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 	}
 
 	confirmationText := stripHTMLTags(h.getText(ConfirmPhone, strchatId))
-	webAppURL := fmt.Sprintf("https://buyur.yurtal.tech/register/?chat_id=%s", strchatId)
+	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/", strchatId)
 	text := stripHTMLTags(h.getText(MenuStart, strchatId))
 
 	buttons := [][]models.KeyboardButton{
