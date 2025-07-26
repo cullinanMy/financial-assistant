@@ -256,7 +256,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := fmt.Sprintf("https://buyur.yurtal.tech/register/?chat_id=%s", strchatId)
+	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/", strchatId)
 
 	isUser, lang, phone := h.service.Authorization().UserExist(strchatId)
 
