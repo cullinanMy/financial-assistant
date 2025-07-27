@@ -262,8 +262,7 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/%s", strchatId)
 
 	isUser, lang, phone, name := h.service.Authorization().UserExist(strchatId)
-	fmt.Println("11111111111111111")
-	fmt.Println(isUser, lang, phone, name)
+
 	if !isUser {
 		err := h.service.Authorization().CreateUser(strchatId)
 		if err != nil {
@@ -284,7 +283,7 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})

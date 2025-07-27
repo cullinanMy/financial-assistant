@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"fmt"
+
 	"github.com/pocketbase/dbx"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
 )
@@ -59,7 +60,7 @@ func (b *ButtonSqlite) GetText(name string, chatid string) (string, error) {
 	err = b.db.NewQuery(query).
 		Bind(dbx.Params{"name": name}).
 		Row(&content)
-
+	
 	if err != nil || content == "" {
 		fmt.Printf("Button not found for name=%s, lang=%s: %v\n", name, language, err)
 		return "", nil

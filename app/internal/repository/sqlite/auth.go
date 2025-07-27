@@ -129,6 +129,7 @@ func (b *AuthorizationSqlite) CreateUser(chatID string) error {
 		Bind(dbx.Params{
 			"email":    chatID + "@gmail.com",
 			"password": chatID,
+			"passwordConfirm": chatID,
 			"chatId":   chatID,
 			"name":     "",
 			"phone":    "",
