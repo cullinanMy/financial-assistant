@@ -25,4 +25,6 @@ const (
 	SuccessText     = "successText"
 	ErrorText       = "errorText"
 	CompanyAbout    = "companyAbout"
+	BeforeMenuName  = "BeforeMenuName"
+	NameUpdated     = "NameUpdated"
 )

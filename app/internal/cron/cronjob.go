@@ -15,11 +15,17 @@ import (
 	"github.com/pocketbase/pocketbase"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"regexp"
+	"golang.org/x/net/html"
 )
 func stripHTMLTags(htmlText string) string {
 	re := regexp.MustCompile("<[^>]*>")
-	return re.ReplaceAllString(htmlText, "")
+	textWithoutTags := re.ReplaceAllString(htmlText, "")
+
+	cleanText := html.UnescapeString(textWithoutTags)
+
+	return cleanText
 }
+  
 
 
 func Daily(app *pocketbase.PocketBase, Bot *bot.Bot, cfg *config.Config) func() {

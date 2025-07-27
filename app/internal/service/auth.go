@@ -66,23 +66,26 @@ func (b *AuthS) AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error {
 
 	return nil
 }
-func (b *AuthS) UserExist(chatID string) (bool, bool, bool) {
+func (b *AuthS) UserExist(chatID string) (bool, bool, bool, bool) {
     user, err := b.repo.Authorization().UserExist(chatID)
 
     if err != nil {
-        return false, false, false
+        return false, false, false, false
     }
     if user == nil {
         log.Printf("No user found for chatID: %s", chatID)
-        return false, false, false
+        return false, false, false, false
     }
 
     hasLanguage := user.Language != ""
     hasPhone := user.Phone != ""
-	fmt.Println("111111111")
-	fmt.Println(user)
-     fmt.Println(hasLanguage, hasPhone)
-    return true, hasLanguage, hasPhone
+	hasName := user.Name != ""
+	fmt.Println("User found for chatID:", chatID)
+	fmt.Println("hasLanguage:", hasLanguage)
+	fmt.Println("hasPhone:", hasPhone)
+	fmt.Println("hasName:", hasName)
+	fmt.Println("22222222222222222")
+    return true, hasLanguage, hasPhone, hasName
 }
 
 func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error {
@@ -107,6 +110,17 @@ func (b *AuthS) UserLanguage(chatID string) (string, error) {
 	}
 	return string(user.Language), nil
 }
+func (b *AuthS) UserName(chatID string) string {
+	user, err := b.repo.Authorization().UserExist(chatID)
+	if err != nil {
+		return ""
+	}
+	if user == nil {
+		return ""
+	}
+	return user.Name
+}
+
 func (b *AuthS) UserId(chatID string) (string, error) {
 	user, err := b.repo.Authorization().UserExist(chatID)
 	if err != nil {

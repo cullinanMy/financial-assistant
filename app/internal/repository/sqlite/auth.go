@@ -67,12 +67,6 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 			return fmt.Errorf("invalid language value: %v", value)
 		}
 	}
-	if field == "role" {
-		validRoles := map[string]bool{"dispacher": true, "driver": true, "admin": true}
-		if strVal, ok := value.(string); !ok || !validRoles[strVal] {
-			return fmt.Errorf("invalid role value: %v", value)
-		}
-	}
 
 	var valueStr string
 	if field == "location" {

@@ -16,10 +16,11 @@ type AI interface {
 type AuthI interface {
 	OtpRequest(e *core.RecordCreateOTPRequestEvent) error
 	AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error
-	UserExist(chatID string) (bool, bool, bool)
+	UserExist(chatID string) (bool, bool, bool, bool)
 	UserUpdate(chatID string, field string, value interface{}) error
 	CreateUser(chatID string) error
 	UserLanguage(chatID string) (string, error)
+	UserName(chatID string) string
 	UserId(chatID string) (string, error)
 }
 type ButtonI interface {
