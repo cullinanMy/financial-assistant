@@ -21,10 +21,8 @@ import (
 func stripHTMLTags(htmlText string) string {
 	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
 	textWithBreaks := reParagraph.ReplaceAllString(htmlText, "\n")
-
 	reDiv := regexp.MustCompile(`(?i)</div>`)
 	textWithBreaks = reDiv.ReplaceAllString(textWithBreaks, "\n\n")
-
 	reAllTags := regexp.MustCompile("<[^>]*>")
 	textWithoutTags := reAllTags.ReplaceAllString(textWithBreaks, "")
 	cleanText := html.UnescapeString(textWithoutTags)
@@ -34,7 +32,6 @@ func stripHTMLTags(htmlText string) string {
 
 	return cleanText
 }
-  
 
 
 func Daily(app *pocketbase.PocketBase, Bot *bot.Bot, cfg *config.Config) func() {
