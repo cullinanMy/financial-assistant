@@ -62,7 +62,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, userChatIDStr)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})
@@ -303,7 +303,7 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})
@@ -327,7 +327,6 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 			ReplyMarkup: keyboard,
 		})
 	} else if !name {
-		fmt.Println("4444444444444444")
 		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
@@ -427,7 +426,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})
@@ -447,7 +446,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})
@@ -537,7 +536,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatId,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strChatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})
@@ -557,7 +556,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatId,
-			Text:        ChooseLanguages,
+			Text:        stripHTMLTags(h.getText(ChooseLanguages, strChatId)),
 			ParseMode:   "Markdown",
 			ReplyMarkup: keyboard,
 		})

@@ -53,14 +53,14 @@ func (b *ButtonSqlite) GetText(name string, chatid string) (string, error) {
 		fmt.Printf("Language not found for chatID %s, using default\n", chatid)
 		language = "uz"
 	}
-
+	fmt.Println(language)
 	var content string
 	query := fmt.Sprintf("SELECT %s FROM %s WHERE name = {:name}", language, model.TextsCollectionName)
 
 	err = b.db.NewQuery(query).
 		Bind(dbx.Params{"name": name}).
 		Row(&content)
-	
+
 	if err != nil || content == "" {
 		fmt.Printf("Button not found for name=%s, lang=%s: %v\n", name, language, err)
 		return "", nil
