@@ -35,13 +35,13 @@ func stripHTMLTags(htmlText string) string {
 
 	return cleanText
 }
-  
+
 func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	text := update.Message.Text
 	userChatIDStr := strconv.FormatInt(chatID, 10)
-	isUser, lang, phone, name := h.service.Authorization().UserExist(userChatIDStr)
 
+	isUser, lang, phone, name := h.service.Authorization().UserExist(userChatIDStr)
 	if !isUser {
 		err := h.service.Authorization().CreateUser(userChatIDStr)
 		if err != nil {
@@ -201,7 +201,7 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
 						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
 				} else {
-					
+
 					if debt.Type == "given" {
 						debt.Type = "предоставлен"
 					} else {
@@ -259,10 +259,9 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/%s", strchatId)
+	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/?chat_id=%s", strchatId)
 
 	isUser, lang, phone, name := h.service.Authorization().UserExist(strchatId)
-
 	if !isUser {
 		err := h.service.Authorization().CreateUser(strchatId)
 		if err != nil {
@@ -495,6 +494,7 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 	})
 }
 func (h *BotEvent) handleAbout(ctx context.Context, b *bot.Bot, update *models.Update) {
+
 	chatId := update.Message.Chat.ID
 	strChatId := strconv.FormatInt(chatId, 10)
 
@@ -511,6 +511,8 @@ func (h *BotEvent) handleAbout(ctx context.Context, b *bot.Bot, update *models.U
 }
 
 func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.Update) {
+	fmt.Println("22222222222222222Voice")
+
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
@@ -861,6 +863,7 @@ func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Up
 	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/%s", strchatId)
 
 	if h.service.Authorization().UserName(strchatId) != "" {
+		h.handleDefault(ctx, b, update)
 		return
 	}
 	name := strings.TrimSpace(update.Message.Text)
@@ -872,7 +875,6 @@ func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Up
 		})
 		return
 	}
-
 
 	err := h.service.Authorization().UserUpdate(strchatId, "name", name)
 	if err != nil {
@@ -900,4 +902,5 @@ func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Up
 		ParseMode:   "Markdown",
 		ReplyMarkup: keyboard,
 	})
+
 }

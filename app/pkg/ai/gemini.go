@@ -56,3 +56,4 @@ func (c *Client) RespondGemini(prompt string) (*model.GeminiResponse, error) {
 
 	return &parsedResponse, nil
 }
+

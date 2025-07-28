@@ -80,11 +80,6 @@ func (b *AuthS) UserExist(chatID string) (bool, bool, bool, bool) {
     hasLanguage := user.Language != ""
     hasPhone := user.Phone != ""
 	hasName := user.Name != ""
-	fmt.Println("User found for chatID:", chatID)
-	fmt.Println("hasLanguage:", hasLanguage)
-	fmt.Println("hasPhone:", hasPhone)
-	fmt.Println("hasName:", hasName)
-	fmt.Println("22222222222222222")
     return true, hasLanguage, hasPhone, hasName
 }
 
