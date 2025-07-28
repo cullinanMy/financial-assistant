@@ -16,12 +16,21 @@ import (
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"regexp"
 	"golang.org/x/net/html"
+	"strings"
 )
 func stripHTMLTags(htmlText string) string {
-	re := regexp.MustCompile("<[^>]*>")
-	textWithoutTags := re.ReplaceAllString(htmlText, "")
+	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
+	textWithBreaks := reParagraph.ReplaceAllString(htmlText, "\n")
 
+	reDiv := regexp.MustCompile(`(?i)</div>`)
+	textWithBreaks = reDiv.ReplaceAllString(textWithBreaks, "\n\n")
+
+	reAllTags := regexp.MustCompile("<[^>]*>")
+	textWithoutTags := reAllTags.ReplaceAllString(textWithBreaks, "")
 	cleanText := html.UnescapeString(textWithoutTags)
+	reNormalizeNewlines := regexp.MustCompile(`\n{3,}`)
+	cleanText = reNormalizeNewlines.ReplaceAllString(cleanText, "\n\n")
+	cleanText = strings.TrimSpace(cleanText)
 
 	return cleanText
 }
