@@ -152,14 +152,14 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 			if language == "uz" {
 				finalBotResponse += "✅ Daromadlar:\n"
 				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %.2f\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						income.Amount, income.Currency, income.ForWhat, income.Category)
+					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %s\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
 				}
 			} else {
 				finalBotResponse += "✅ Доходы:\n"
 				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰 Сумма %.2f\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
-						income.Amount, income.Currency, income.ForWhat, income.Category)
+					finalBotResponse += fmt.Sprintf("- 💰 Сумма %s\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
+						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
 				}
 			}
 			finalBotResponse += "\n"
@@ -169,14 +169,14 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 			if language == "uz" {
 				finalBotResponse += "❌ Xarajatlar:\n"
 				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %.2f\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %s\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 				}
 			} else {
 				finalBotResponse += "❌ Расходы:\n"
 				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵Сумма %.2f\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
-						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+					finalBotResponse += fmt.Sprintf("- 💵Сумма %s\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
+						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 				}
 			}
 			finalBotResponse += "\n"
@@ -198,8 +198,8 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 					if debt.DueDate == "" {
 						debt.DueDate = "Aniq emas"
 					}
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %s %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
 				} else {
 
 					if debt.Type == "given" {
@@ -210,8 +210,8 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 					if debt.DueDate == "" {
 						debt.DueDate = "Без срока"
 					}
-					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %s %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
+						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
 				}
 			}
 			finalBotResponse += "\n"
@@ -511,8 +511,6 @@ func (h *BotEvent) handleAbout(ctx context.Context, b *bot.Bot, update *models.U
 }
 
 func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.Update) {
-	fmt.Println("22222222222222222Voice")
-
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
@@ -697,14 +695,14 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 			if language == "uz" {
 				finalBotResponse += "✅ Daromadlar:\n"
 				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %.2f\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						income.Amount, income.Currency, income.ForWhat, income.Category)
+					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %s\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
 				}
 			} else {
 				finalBotResponse += "✅ Доходы:\n"
 				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰 Сумма %.2f\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
-						income.Amount, income.Currency, income.ForWhat, income.Category)
+					finalBotResponse += fmt.Sprintf("- 💰 Сумма %s\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
+						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
 				}
 			}
 			finalBotResponse += "\n"
@@ -714,14 +712,14 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 			if language == "uz" {
 				finalBotResponse += "❌ Xarajatlar:\n"
 				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %.2f\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %s\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 				}
 			} else {
 				finalBotResponse += "❌ Расходы:\n"
 				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵Сумма %.2f\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
-						expense.Amount, expense.Currency, expense.ForWhat, expense.Category)
+					finalBotResponse += fmt.Sprintf("- 💵Сумма %s\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
+						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 				}
 			}
 			finalBotResponse += "\n"
@@ -743,8 +741,8 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 					if debt.DueDate == "" {
 						debt.DueDate = "Aniq emas"
 					}
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %.2f %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %s %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
+						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
 				} else {
 
 					if debt.Type == "given" {
@@ -755,8 +753,8 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 					if debt.DueDate == "" {
 						debt.DueDate = "Без срока"
 					}
-					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %.2f %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
-						debt.Whom, debt.Amount, debt.Currency, debt.Type, debt.DueDate)
+					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %s %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
+						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
 				}
 			}
 			finalBotResponse += "\n"
