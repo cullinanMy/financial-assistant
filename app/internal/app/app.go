@@ -49,7 +49,7 @@ func NewApp(cfg *config.Config) *pocketbase.PocketBase {
 		hooks.Register(app)
 		botEvents.Register(ctx)
 
-		app.Cron().MustAdd("hisobai_daily", "0 13 * * *", cron.Daily(app, tgBot.Bot,cfg))
+		app.Cron().MustAdd("hisobai_daily", "* * * * *", cron.Daily(app, tgBot.Bot,cfg))
 
 		return e.Next()
 	})
