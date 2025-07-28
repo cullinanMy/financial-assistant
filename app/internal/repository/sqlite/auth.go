@@ -10,6 +10,7 @@ import (
 
 	"github.com/pocketbase/dbx"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type AuthorizationSqlite struct {
@@ -111,38 +112,39 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 }
 
 func (b *AuthorizationSqlite) CreateUser(chatID string) error {
+    if chatID == "" {
+        return errors.New("chatID is empty")
+    }
 
-	if chatID == "" {
-		return errors.New("chatID is empty")
-	}
-	tokenUUID, err := uuid.NewRandom()
-	if err != nil {
-		return fmt.Errorf("failed to generate tokenKey UUID: %w", err)
-	}
-	tokenKey := tokenUUID.String()
+    hashedPassword, err := bcrypt.GenerateFromPassword([]byte(chatID), bcrypt.DefaultCost)
+    if err != nil {
+        return fmt.Errorf("failed to hash password: %w", err)
+    }
 
-	queryStr := fmt.Sprintf(`
-		INSERT INTO %s (email, password, chatId, name, phone, verified, language, tokenKey)
-		VALUES ({:email}, {:password}, {:chatId}, {:name}, {:phone}, {:verified}, {:language}, {:tokenKey})`, model.UsersCollection)
+    tokenUUID, err := uuid.NewRandom()
+    if err != nil {
+        return fmt.Errorf("failed to generate tokenKey UUID: %w", err)
+    }
+    tokenKey := tokenUUID.String()
 
-	_, err = b.db.NewQuery(queryStr).
-		Bind(dbx.Params{
-			"email":    chatID + "@gmail.com",
-			"password": chatID,
-			"passwordConfirm": chatID,
-			"chatId":   chatID,
-			"name":     "",
-			"phone":    "",
-			"verified": false,
-			"language": "",
-			"tokenKey": tokenKey,
-		}).Execute()
+    queryStr := fmt.Sprintf(`
+        INSERT INTO %s (email, password, chatId, name, phone, verified, language, tokenKey)
+        VALUES ({:email}, {:password}, {:chatId}, {:name}, {:phone}, {:verified}, {:language}, {:tokenKey})`, 
+        model.UsersCollection)
 
-	if err != nil {
-		return fmt.Errorf("failed to create user: %w", err)
-	}
+    _, err = b.db.NewQuery(queryStr).
+        Bind(dbx.Params{
+            "email":    chatID + "@gmail.com",
+            "password": string(hashedPassword), // Store the hashed password
+            "chatId":   chatID,
+            "name":     "",
+            "phone":    "",
+            "verified": false,
+            "language": "",
+            "tokenKey": tokenKey,
+        }).Execute()
 
-	return nil
+    return err
 }
 
 func NewAuthorization(db dbx.Builder) *AuthorizationSqlite {
