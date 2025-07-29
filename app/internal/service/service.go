@@ -52,7 +52,7 @@ func (s *service) AI() AI {
 }
 func NewService(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) I {
 	return &service{
-		auth: NewAuthS(cfg, repo, bot),
+		auth: NewAuthS(cfg, repo, bot, app),
 		button: NewButtonS(repo, bot),
 		ai: NewAIS(cfg, repo, bot, app),
 	}

@@ -8,9 +8,10 @@ import (
 
 	"log"
 
+	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
-	_"gitlab.yurtal.tech/company/hisobai/internal/model"
+	"gitlab.yurtal.tech/company/hisobai/internal/model"
 	"gitlab.yurtal.tech/company/hisobai/internal/repository"
 	otp "gitlab.yurtal.tech/company/hisobai/pkg/otp"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
@@ -20,6 +21,7 @@ type AuthS struct {
 	cfg  *config.Config
 	repo repository.I
 	bot  *telegram.TgBot
+	app  *pocketbase.PocketBase
 }
 
 func (b *AuthS) GenerateCode4() string {
@@ -67,20 +69,20 @@ func (b *AuthS) AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error {
 	return nil
 }
 func (b *AuthS) UserExist(chatID string) (bool, bool, bool, bool) {
-    user, err := b.repo.Authorization().UserExist(chatID)
+	user, err := b.repo.Authorization().UserExist(chatID)
 
-    if err != nil {
-        return false, false, false, false
-    }
-    if user == nil {
-        log.Printf("No user found for chatID: %s", chatID)
-        return false, false, false, false
-    }
+	if err != nil {
+		return false, false, false, false
+	}
+	if user == nil {
+		log.Printf("No user found for chatID: %s", chatID)
+		return false, false, false, false
+	}
 
-    hasLanguage := user.Language != ""
-    hasPhone := user.Phone != ""
+	hasLanguage := user.Language != ""
+	hasPhone := user.Phone != ""
 	hasName := user.Name != ""
-    return true, hasLanguage, hasPhone, hasName
+	return true, hasLanguage, hasPhone, hasName
 }
 
 func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error {
@@ -92,9 +94,28 @@ func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error
 }
 
 func (b *AuthS) CreateUser(chatID string) error {
-	return b.repo.Authorization().CreateUser(chatID)
-}
+	usersCollection, err := b.app.FindCollectionByNameOrId(model.UsersCollection)
+	if err != nil {
+		return err
+	}
 
+	newUserRecord := core.NewRecord(usersCollection)
+	newUserRecord.Set("chatId", chatID)
+	newUserRecord.Set("name", "")
+	newUserRecord.Set("phone", "")
+	newUserRecord.Set("language", "")
+	newUserRecord.Set("email", chatID+"@gmail.com")
+	newUserRecord.Set("password", chatID)
+	newUserRecord.Set("passwordConfirm", chatID)
+	newUserRecord.Set("verified", true)
+
+	err = b.app.Save(newUserRecord)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
 func (b *AuthS) UserLanguage(chatID string) (string, error) {
 	user, err := b.repo.Authorization().UserExist(chatID)
 	if err != nil {
@@ -127,10 +148,11 @@ func (b *AuthS) UserId(chatID string) (string, error) {
 	return user.ID, nil
 
 }
-func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot) *AuthS {
+func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) *AuthS {
 	return &AuthS{
 		cfg:  cfg,
 		repo: repo,
 		bot:  bot,
+		app:  app,
 	}
 }

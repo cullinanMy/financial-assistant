@@ -9,7 +9,6 @@ import (
 type AuthorizationI interface {
 	UserExist(chatID string) (*model.User, error)
 	UpdateUserField(chatID string, field string, value interface{}) error
-	CreateUser(chatID string) error
 }
 type ButtonI interface {
 	Get(name string, chatid string) (string, error)
