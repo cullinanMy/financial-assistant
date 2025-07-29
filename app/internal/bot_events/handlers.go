@@ -405,7 +405,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 	strchatId := strconv.FormatInt(chatID, 10)
 	isUser, lang, phone, name := h.service.Authorization().UserExist(strchatId)
 	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/%s", strchatId)
-
+fmt.Println("isUser", isUser, "lang", lang, "phone", phone, "name", name)
 	if !isUser || !lang {
 		if !isUser {
 			if err := h.service.Authorization().CreateUser(strchatId); err != nil {
@@ -429,6 +429,8 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 		})
 		return
 	} else if !name {
+		fmt.Println("00000000000000000000user")
+
 		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
@@ -436,7 +438,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 			ReplyMarkup: &models.ReplyKeyboardRemove{},
 		})
 		return
-	} else if !phone {
+	} else if phone {
 		text := stripHTMLTags(h.getText(MenuStart, strchatId))
 		buttons := [][]models.KeyboardButton{
 			{
@@ -495,13 +497,11 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 	}
 
 	phoneNumber := update.Message.Contact.PhoneNumber
-
 	err := h.service.Authorization().UserUpdate(strchatId, "phone", phoneNumber)
 	if err != nil {
 		fmt.Printf("handlePhoneNumber: failed to update user phone number: %v\n", err)
 		return
 	}
-
 	nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:      chatID,
