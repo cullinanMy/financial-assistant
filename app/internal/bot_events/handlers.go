@@ -314,7 +314,7 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-		
+
 	ErrorText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
 
 	if update.Message.Contact == nil {
