@@ -405,7 +405,6 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 	}
 
 	phoneNumber := update.Message.Contact.PhoneNumber
-
 	err := h.service.Authorization().UserUpdate(strchatId, "phone", phoneNumber)
 	if err != nil {
 		fmt.Printf("handlePhoneNumber: failed to update user phone number: %v\n", err)
