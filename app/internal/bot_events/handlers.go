@@ -429,7 +429,6 @@ fmt.Println("isUser", isUser, "lang", lang, "phone", phone, "name", name)
 		})
 		return
 	} else if !name {
-		fmt.Println("00000000000000000000user")
 
 		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
