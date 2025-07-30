@@ -12,7 +12,7 @@ const (
 	StartTextInfo   = "Xush kelibsiz! Quyidagi amalardan birini tanlang:"
 	MenuStart       = "start"
 	BeforeMenuPhone = "phone"
-	ChooseLanguages = "Assalomu alaykum! Iltimos, tilni tanlang: / Здравствуйте! Пожалуйста, выберите язык:"
+	ChooseLanguages = "ChooseLanguages"
 	ManuAfterErr    = "Webappga kirib mashinangizni ro'yxatdan o'tkazing,Зарегистрируйте свой автомобиль, войдя в веб-приложение"
 	DefauldIndo     = "Quyidagi amalardan birini tanlang: "
 	VoiceText       = "wrongVoice"
@@ -25,4 +25,6 @@ const (
 	SuccessText     = "successText"
 	ErrorText       = "errorText"
 	CompanyAbout    = "companyAbout"
+	BeforeMenuName  = "BeforeMenuName"
+	NameUpdated     = "NameUpdated"
 )

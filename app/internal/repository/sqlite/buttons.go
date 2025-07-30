@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"fmt"
+
 	"github.com/pocketbase/dbx"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
 )
@@ -52,7 +53,7 @@ func (b *ButtonSqlite) GetText(name string, chatid string) (string, error) {
 		fmt.Printf("Language not found for chatID %s, using default\n", chatid)
 		language = "uz"
 	}
-
+	fmt.Println(language)
 	var content string
 	query := fmt.Sprintf("SELECT %s FROM %s WHERE name = {:name}", language, model.TextsCollectionName)
 

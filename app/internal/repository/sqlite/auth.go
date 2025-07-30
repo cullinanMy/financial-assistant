@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/google/uuid"
 
 	"github.com/pocketbase/dbx"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
@@ -67,12 +66,6 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 			return fmt.Errorf("invalid language value: %v", value)
 		}
 	}
-	if field == "role" {
-		validRoles := map[string]bool{"dispacher": true, "driver": true, "admin": true}
-		if strVal, ok := value.(string); !ok || !validRoles[strVal] {
-			return fmt.Errorf("invalid role value: %v", value)
-		}
-	}
 
 	var valueStr string
 	if field == "location" {
@@ -116,39 +109,6 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 	return nil
 }
 
-func (b *AuthorizationSqlite) CreateUser(chatID string) error {
-
-	if chatID == "" {
-		return errors.New("chatID is empty")
-	}
-	tokenUUID, err := uuid.NewRandom()
-	if err != nil {
-		return fmt.Errorf("failed to generate tokenKey UUID: %w", err)
-	}
-	tokenKey := tokenUUID.String()
-
-	queryStr := fmt.Sprintf(`
-		INSERT INTO %s (email, password, chatId, name, phone, verified, language, tokenKey)
-		VALUES ({:email}, {:password}, {:chatId}, {:name}, {:phone}, {:verified}, {:language}, {:tokenKey})`, model.UsersCollection)
-
-	_, err = b.db.NewQuery(queryStr).
-		Bind(dbx.Params{
-			"email":    chatID + "@gmail.com",
-			"password": chatID,
-			"chatId":   chatID,
-			"name":     "",
-			"phone":    "",
-			"verified": false,
-			"language": "",
-			"tokenKey": tokenKey,
-		}).Execute()
-
-	if err != nil {
-		return fmt.Errorf("failed to create user: %w", err)
-	}
-
-	return nil
-}
 
 func NewAuthorization(db dbx.Builder) *AuthorizationSqlite {
 	return &AuthorizationSqlite{

@@ -76,6 +76,7 @@ func (h *BotEvent) Register(ctx context.Context) {
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "Bog'lanish", bot.MatchTypeExact, h.handleHelp)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "Biz haqimizda", bot.MatchTypeExact, h.handleAbout)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "О нас", bot.MatchTypeExact, h.handleAbout)
+	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "", bot.MatchTypePrefix, h.handleName)
 	h.bot.RegisterHandler(bot.HandlerTypeCallbackQueryData, "", bot.MatchTypePrefix, h.handleCallbackQuery)
 	h.bot.RegisterHandler(bot.HandlerTypeMessageText, "", bot.MatchTypePrefix, h.handleDefault)
 }
