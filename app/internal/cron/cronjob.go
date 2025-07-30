@@ -26,45 +26,12 @@ import (
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 
 	"regexp"
-<<<<<<< HEAD
-	"golang.org/x/net/html"
-    "strings"
-=======
-
-	"golang.org/x/net/html"
-
 	"strings"
->>>>>>> staging
+
+	"golang.org/x/net/html"
 )
 
 func stripHTMLTags(htmlText string) string {
-<<<<<<< HEAD
-=======
-
-	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
-
-	textWithBreaks := reParagraph.ReplaceAllString(htmlText, "\n")
-
-	reDiv := regexp.MustCompile(`(?i)</div>`)
-
-	textWithBreaks = reDiv.ReplaceAllString(textWithBreaks, "\n\n")
-
-	reAllTags := regexp.MustCompile("<[^>]*>")
-
-	textWithoutTags := reAllTags.ReplaceAllString(textWithBreaks, "")
-
-	cleanText := html.UnescapeString(textWithoutTags)
-
-	reNormalizeNewlines := regexp.MustCompile(`\n{3,}`)
-
-	cleanText = reNormalizeNewlines.ReplaceAllString(cleanText, "\n\n")
-
-	cleanText = strings.TrimSpace(cleanText)
-
-	return cleanText
-
-}
->>>>>>> staging
 
 	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
 
