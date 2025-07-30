@@ -416,6 +416,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 
 func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) {
 	nameRequest := stripHTMLTags(h.getText(BeforeMenuName, chatId))
+
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: chatId,
 		Text:   nameRequest,
