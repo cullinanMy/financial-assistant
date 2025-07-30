@@ -263,10 +263,10 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 	strchatId := strconv.FormatInt(chatID, 10)
 	webAppURL := GetWebAppUrl(strchatId)
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
 }
 
-func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string) {
+func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string, isVoiceMsg bool) {
 	isUser, lang, phone, name := h.service.Authorization().UserExist(chatId)
 	if !isUser {
 		err := h.service.Authorization().CreateUser(chatId)
@@ -289,6 +289,11 @@ func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, ch
 		h.nameKeyboard(ctx, b, chatId)
 		return
 	}
+
+	if isVoiceMsg {
+		return
+	}
+
 	h.mainMenuKeyboard(ctx, b, chatId, webAppURL)
 }
 
@@ -359,7 +364,7 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 		return
 	}
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
 }
 
 func (h *BotEvent) phoneNumberKeyboard(ctx context.Context, chatId string, b *bot.Bot) {
@@ -389,7 +394,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 	_, _, hasPhone, _ := h.service.Authorization().UserExist(strchatId)
 
 	if hasPhone {
-		h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl)
+		h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl, false)
 		return
 	}
 
@@ -411,7 +416,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 		return
 	}
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl, false)
 }
 
 func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) {
@@ -457,7 +462,7 @@ func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Up
 		ParseMode: "Markdown",
 	})
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
 }
 
 func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -497,9 +502,9 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
-	webAppURL := GetWebAppUrl(strChatId)
+	webAppUrl := GetWebAppUrl(strChatId)
 
-	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppURL)
+	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppUrl, true)
 
 	if voice.Duration > MaxVoiceDuration {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
