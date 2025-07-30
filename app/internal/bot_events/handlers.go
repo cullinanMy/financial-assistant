@@ -20,6 +20,7 @@ func (h *BotEvent) getBtn(s string, chatid string) string {
 	}
 	return btn
 }
+
 func (h *BotEvent) getText(s string, chatid string) string {
 	btn, err := h.service.Button().GetText(s, chatid)
 	if err != nil {
@@ -27,6 +28,7 @@ func (h *BotEvent) getText(s string, chatid string) string {
 	}
 	return btn
 }
+
 func stripHTMLTags(htmlText string) string {
 	re := regexp.MustCompile("<[^>]*>")
 	textWithoutTags := re.ReplaceAllString(htmlText, "")
@@ -259,108 +261,86 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/?chat_id=%s", strchatId)
+	webAppURL := GetWebAppUrl(strchatId)
 
-	isUser, lang, phone, name := h.service.Authorization().UserExist(strchatId)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
+}
+
+func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string) {
+	isUser, lang, phone, name := h.service.Authorization().UserExist(chatId)
 	if !isUser {
-		err := h.service.Authorization().CreateUser(strchatId)
+		err := h.service.Authorization().CreateUser(chatId)
 		if err != nil {
 			fmt.Printf("handleStart: failed to create user: %v\n", err)
 			return
 		}
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-
-	} else if !lang {
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-
-	} else if !phone {
-		phoneNumberRequest := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard: [][]models.KeyboardButton{
-				{
-					{Text: h.getBtn(phoneNumber, strchatId), RequestContact: true},
-				},
-			},
-			ResizeKeyboard:  true,
-			OneTimeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        phoneNumberRequest,
-			ReplyMarkup: keyboard,
-		})
-	} else if !name {
-		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        nameRequest,
-			ReplyMarkup: nil,
-		})
-	} else {
-
-		text := stripHTMLTags(h.getText(MenuStart, strchatId))
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: h.getBtn(model.MenuWebUp, strchatId), WebApp: &models.WebAppInfo{URL: webAppURL}},
-				{Text: h.getBtn(model.MenuCommunicate, strchatId)},
-				{Text: h.getBtn(model.MenuAboutUs, strchatId)},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        text,
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
+		h.languageSelectionKeyboard(ctx, b, chatId)
+		return
 	}
+	if !lang {
+		h.languageSelectionKeyboard(ctx, b, chatId)
+		return
+	}
+	if !phone {
+		h.phoneNumberKeyboard(ctx, chatId, b)
+		return
+	}
+	if !name {
+		h.nameKeyboard(ctx, b, chatId)
+		return
+	}
+	h.mainMenuKeyboard(ctx, b, chatId, webAppURL)
+}
+
+func (h *BotEvent) mainMenuKeyboard(ctx context.Context, b *bot.Bot, chatId string, webAppURL string) {
+	text := stripHTMLTags(h.getText(MenuStart, chatId))
+	buttons := [][]models.KeyboardButton{
+		{
+			{Text: h.getBtn(model.MenuWebUp, chatId), WebApp: &models.WebAppInfo{URL: webAppURL}},
+			{Text: h.getBtn(model.MenuCommunicate, chatId)},
+			{Text: h.getBtn(model.MenuAboutUs, chatId)},
+		},
+	}
+
+	keyboard := models.ReplyKeyboardMarkup{
+		Keyboard:       buttons,
+		ResizeKeyboard: true,
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:      chatId,
+		Text:        text,
+		ParseMode:   "Markdown",
+		ReplyMarkup: keyboard,
+	})
+}
+
+func (h *BotEvent) languageSelectionKeyboard(ctx context.Context, b *bot.Bot, chatId string) {
+	buttons := [][]models.KeyboardButton{
+		{
+			{Text: UzbLanguage},
+			{Text: RusLanguage},
+		},
+	}
+
+	keyboard := models.ReplyKeyboardMarkup{
+		Keyboard:       buttons,
+		ResizeKeyboard: true,
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:      chatId,
+		Text:        stripHTMLTags(h.getText(ChooseLanguages, chatId)),
+		ParseMode:   "Markdown",
+		ReplyMarkup: keyboard,
+	})
 }
 
 func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	messageText := update.Message.Text
 	strchatId := strconv.FormatInt(chatID, 10)
+	webAppURL := GetWebAppUrl(strchatId)
 
 	var selectedLang string
 	switch messageText {
@@ -379,14 +359,16 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 		return
 	}
 
-	fmt.Printf("User %s selected language: %s\n", strchatId, selectedLang)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
+}
 
-	phoneNumberRequestText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
+func (h *BotEvent) phoneNumberKeyboard(ctx context.Context, chatId string, b *bot.Bot) {
+	phoneNumberRequestText := stripHTMLTags(h.getText(BeforeMenuPhone, chatId))
 
 	keyboard := models.ReplyKeyboardMarkup{
 		Keyboard: [][]models.KeyboardButton{
 			{
-				{Text: h.getBtn(phoneNumber, strchatId), RequestContact: true},
+				{Text: h.getBtn(phoneNumber, chatId), RequestContact: true},
 			},
 		},
 		ResizeKeyboard:  true,
@@ -394,7 +376,7 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 	}
 
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID:      chatID,
+		ChatID:      chatId,
 		Text:        phoneNumberRequestText,
 		ReplyMarkup: keyboard,
 	})
@@ -403,54 +385,14 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	isUser, lang, _, _ := h.service.Authorization().UserExist(strchatId)
+	webAppUrl := GetWebAppUrl(strchatId)
+	_, _, hasPhone, _ := h.service.Authorization().UserExist(strchatId)
 
-	if !isUser {
-		err := h.service.Authorization().CreateUser(strchatId)
-		if err != nil {
-			fmt.Printf("handleStart: failed to create user: %v\n", err)
-			return
-		}
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !lang {
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strchatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
+	if hasPhone {
+		h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl)
 		return
 	}
+
 	ErrorText := stripHTMLTags(h.getText(BeforeMenuPhone, strchatId))
 
 	if update.Message.Contact == nil {
@@ -470,12 +412,50 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 		return
 	}
 
-	nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strchatId))
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl)
+}
+
+func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) {
+	nameRequest := stripHTMLTags(h.getText(BeforeMenuName, chatId))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID:      chatID,
+		ChatID:      chatId,
 		Text:        nameRequest,
-		ReplyMarkup: &models.ReplyKeyboardRemove{},
+		ReplyMarkup: nil,
 	})
+}
+
+func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Update) {
+	chatID := update.Message.Chat.ID
+	strchatId := strconv.FormatInt(chatID, 10)
+	webAppURL := GetWebAppUrl(strchatId)
+
+	if h.service.Authorization().UserName(strchatId) != "" {
+		h.handleDefault(ctx, b, update)
+		return
+	}
+	name := strings.TrimSpace(update.Message.Text)
+
+	if len(name) < 2 || len(name) > 50 {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatID,
+			Text:   h.getText("InvalidName", strchatId) + " " + h.getText("EnterValidName", strchatId),
+		})
+		return
+	}
+
+	err := h.service.Authorization().UserUpdate(strchatId, "name", name)
+	if err != nil {
+		h.logger.Error("Failed to update user name", "error", err, "chatID", chatID)
+		return
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID:    chatID,
+		Text:      stripHTMLTags(h.getText(NameUpdated, strchatId)) + " " + name,
+		ParseMode: "Markdown",
+	})
+
+	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL)
 }
 
 func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -493,6 +473,7 @@ func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Up
 		ParseMode: "Markdown",
 	})
 }
+
 func (h *BotEvent) handleAbout(ctx context.Context, b *bot.Bot, update *models.Update) {
 
 	chatId := update.Message.Chat.ID
@@ -514,81 +495,9 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
-	isUser, lang, phone, name := h.service.Authorization().UserExist(strChatId)
+	webAppURL := GetWebAppUrl(strChatId)
 
-	if !isUser {
-		err := h.service.Authorization().CreateUser(strChatId)
-		if err != nil {
-			fmt.Printf("handleStart: failed to create user: %v\n", err)
-			return
-		}
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatId,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strChatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !lang {
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatId,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, strChatId)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !phone {
-		phoneNumberRequest := stripHTMLTags(h.getText(BeforeMenuPhone, strChatId))
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard: [][]models.KeyboardButton{
-				{
-					{Text: h.getBtn(phoneNumber, strChatId), RequestContact: true},
-				},
-			},
-			ResizeKeyboard:  true,
-			OneTimeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatId,
-			Text:        phoneNumberRequest,
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !name {
-		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, strChatId))
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatId,
-			Text:        nameRequest,
-			ReplyMarkup: nil,
-		})
-		return
-	}
+	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppURL)
 
 	if voice.Duration > MaxVoiceDuration {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -852,53 +761,5 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
 		}
 	}
-
-}
-
-func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Update) {
-	chatID := update.Message.Chat.ID
-	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := fmt.Sprintf("https://hisoblaai.yurtal.tech/%s", strchatId)
-
-	if h.service.Authorization().UserName(strchatId) != "" {
-		h.handleDefault(ctx, b, update)
-		return
-	}
-	name := strings.TrimSpace(update.Message.Text)
-
-	if len(name) < 2 || len(name) > 50 {
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatID,
-			Text:   h.getText("InvalidName", strchatId) + " " + h.getText("EnterValidName", strchatId),
-		})
-		return
-	}
-
-	err := h.service.Authorization().UserUpdate(strchatId, "name", name)
-	if err != nil {
-		h.logger.Error("Failed to update user name", "error", err, "chatID", chatID)
-		return
-	}
-
-	text := stripHTMLTags(h.getText(MenuStart, strchatId))
-	buttons := [][]models.KeyboardButton{
-		{
-			{Text: h.getBtn(model.MenuWebUp, strchatId), WebApp: &models.WebAppInfo{URL: webAppURL}},
-			{Text: h.getBtn(model.MenuCommunicate, strchatId)},
-			{Text: h.getBtn(model.MenuAboutUs, strchatId)},
-		},
-	}
-
-	keyboard := models.ReplyKeyboardMarkup{
-		Keyboard:       buttons,
-		ResizeKeyboard: true,
-	}
-
-	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID:      chatID,
-		Text:        stripHTMLTags(h.getText(NameUpdated, strchatId)) + " " + name + "!\n\n" + text,
-		ParseMode:   "Markdown",
-		ReplyMarkup: keyboard,
-	})
 
 }
