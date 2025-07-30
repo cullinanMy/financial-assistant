@@ -419,7 +419,7 @@ func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) 
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:      chatId,
 		Text:        nameRequest,
-		ReplyMarkup: nil,
+		ReplyMarkup: &models.ReplyKeyboardRemove{},
 	})
 }
 
