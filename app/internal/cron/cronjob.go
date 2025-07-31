@@ -1,244 +1,244 @@
-package cron
+ package cron
 
-import (
-	"bytes"
+// import (
+// 	"bytes"
 
-	"context"
+// 	"context"
 
-	"fmt"
+// 	"fmt"
 
-	"io"
+// 	"io"
 
-	"math/rand"
+// 	"math/rand"
 
-	"net/http"
+// 	"net/http"
 
-	"strconv"
+// 	"strconv"
 
-	"time"
+// 	"time"
 
-	"github.com/go-telegram/bot"
+// 	"github.com/go-telegram/bot"
 
-	"github.com/go-telegram/bot/models"
+// 	"github.com/go-telegram/bot/models"
 
-	"github.com/pocketbase/pocketbase"
+// 	"github.com/pocketbase/pocketbase"
 
-	"gitlab.yurtal.tech/company/hisobai/internal/config"
+// 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 
-	"regexp"
-	"strings"
+// 	"regexp"
+// 	"strings"
 
-	"golang.org/x/net/html"
-)
+// 	"golang.org/x/net/html"
+// )
 
-func stripHTMLTags(htmlText string) string {
+// func stripHTMLTags(htmlText string) string {
 
-	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
+// 	reParagraph := regexp.MustCompile(`(?i)</p>|<br\s*\/?>`)
 
-	textWithBreaks := reParagraph.ReplaceAllString(htmlText, "\n")
+// 	textWithBreaks := reParagraph.ReplaceAllString(htmlText, "\n")
 
-	reDiv := regexp.MustCompile(`(?i)</div>`)
+// 	reDiv := regexp.MustCompile(`(?i)</div>`)
 
-	textWithBreaks = reDiv.ReplaceAllString(textWithBreaks, "\n\n")
+// 	textWithBreaks = reDiv.ReplaceAllString(textWithBreaks, "\n\n")
 
-	reAllTags := regexp.MustCompile("<[^>]*>")
+// 	reAllTags := regexp.MustCompile("<[^>]*>")
 
-	textWithoutTags := reAllTags.ReplaceAllString(textWithBreaks, "")
+// 	textWithoutTags := reAllTags.ReplaceAllString(textWithBreaks, "")
 
-	cleanText := html.UnescapeString(textWithoutTags)
+// 	cleanText := html.UnescapeString(textWithoutTags)
 
-	reNormalizeNewlines := regexp.MustCompile(`\n{3,}`)
+// 	reNormalizeNewlines := regexp.MustCompile(`\n{3,}`)
 
-	cleanText = reNormalizeNewlines.ReplaceAllString(cleanText, "\n\n")
+// 	cleanText = reNormalizeNewlines.ReplaceAllString(cleanText, "\n\n")
 
-	cleanText = strings.TrimSpace(cleanText)
+// 	cleanText = strings.TrimSpace(cleanText)
 
-	return cleanText
+// 	return cleanText
 
-}
+// }
 
-func Daily(app *pocketbase.PocketBase, Bot *bot.Bot, cfg *config.Config) func() {
+// func Daily(app *pocketbase.PocketBase, Bot *bot.Bot, cfg *config.Config) func() {
 
-	return func() {
+// 	return func() {
 
-		fmt.Println("Running Daily cron")
+// 		fmt.Println("Running Daily cron")
 
-		usersCollection, err := app.FindCollectionByNameOrId("users")
+// 		usersCollection, err := app.FindCollectionByNameOrId("users")
 
-		if err != nil {
+// 		if err != nil {
 
-			app.Logger().Error("Users collection not found", "error", err)
+// 			app.Logger().Error("Users collection not found", "error", err)
 
-			return
+// 			return
 
-		}
+// 		}
 
-		users, err := app.FindRecordsByFilter(usersCollection, "", "", 0, 0, nil)
+// 		users, err := app.FindRecordsByFilter(usersCollection, "", "", 0, 0, nil)
 
-		if err != nil {
+// 		if err != nil {
 
-			app.Logger().Error("Failed to get users", "error", err)
+// 			app.Logger().Error("Failed to get users", "error", err)
 
-			return
+// 			return
 
-		}
+// 		}
 
-		textsCollection, err := app.FindCollectionByNameOrId("cronTexts")
+// 		textsCollection, err := app.FindCollectionByNameOrId("cronTexts")
 
-		if err != nil {
+// 		if err != nil {
 
-			app.Logger().Error("cronTexts collection not found", "error", err)
+// 			app.Logger().Error("cronTexts collection not found", "error", err)
 
-			return
+// 			return
 
-		}
+// 		}
 
-		texts, err := app.FindRecordsByFilter(textsCollection, "", "", 0, 0, nil)
+// 		texts, err := app.FindRecordsByFilter(textsCollection, "", "", 0, 0, nil)
 
-		if err != nil {
+// 		if err != nil {
 
-			app.Logger().Error("Failed to get cron texts", "error", err)
+// 			app.Logger().Error("Failed to get cron texts", "error", err)
 
-			return
+// 			return
 
-		}
+// 		}
 
-		if len(texts) == 0 {
+// 		if len(texts) == 0 {
 
-			app.Logger().Error("No texts found in cronTexts")
+// 			app.Logger().Error("No texts found in cronTexts")
 
-			return
+// 			return
 
-		}
+// 		}
 
-		rand.Seed(time.Now().UnixNano())
+// 		rand.Seed(time.Now().UnixNano())
 
-		selectedText := texts[rand.Intn(len(texts))]
+// 		selectedText := texts[rand.Intn(len(texts))]
 
-		textUz := selectedText.GetString("uz")
+// 		textUz := selectedText.GetString("uz")
 
-		textRu := selectedText.GetString("ru")
+// 		textRu := selectedText.GetString("ru")
 
-		pictureFileName := selectedText.GetString("picture")
+// 		pictureFileName := selectedText.GetString("picture")
 
-		recordID := selectedText.Id
+// 		recordID := selectedText.Id
 
-		var photoData []byte
+// 		var photoData []byte
 
-		var photoErr error
+// 		var photoErr error
 
-		if pictureFileName != "" {
+// 		if pictureFileName != "" {
 
-			fileURL := fmt.Sprintf(cfg.CronTexts.URL+"/%s/%s", recordID, pictureFileName)
+// 			fileURL := fmt.Sprintf(cfg.CronTexts.URL+"/%s/%s", recordID, pictureFileName)
 
-			resp, err := http.Get(fileURL)
+// 			resp, err := http.Get(fileURL)
 
-			if err != nil {
+// 			if err != nil {
 
-				app.Logger().Error("Failed to download image", "error", err)
+// 				app.Logger().Error("Failed to download image", "error", err)
 
-			} else {
+// 			} else {
 
-				defer resp.Body.Close()
+// 				defer resp.Body.Close()
 
-				photoData, photoErr = io.ReadAll(resp.Body)
+// 				photoData, photoErr = io.ReadAll(resp.Body)
 
-				if photoErr != nil {
+// 				if photoErr != nil {
 
-					app.Logger().Error("Failed to read image", "error", photoErr)
+// 					app.Logger().Error("Failed to read image", "error", photoErr)
 
-				}
+// 				}
 
-			}
+// 			}
 
-		}
+// 		}
 
-		for _, user := range users {
+// 		for _, user := range users {
 
-			chatIDStr := user.GetString("chatId")
+// 			chatIDStr := user.GetString("chatId")
 
-			if chatIDStr == "" {
+// 			if chatIDStr == "" {
 
-				continue
+// 				continue
 
-			}
+// 			}
 
-			chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
+// 			chatID, err := strconv.ParseInt(chatIDStr, 10, 64)
 
-			if err != nil {
+// 			if err != nil {
 
-				app.Logger().Error("Invalid chat ID", "chatID", chatIDStr)
+// 				app.Logger().Error("Invalid chat ID", "chatID", chatIDStr)
 
-				continue
+// 				continue
 
-			}
+// 			}
 
-			language := user.GetString("language")
+// 			language := user.GetString("language")
 
-			if language == "" {
+// 			if language == "" {
 
-				language = "uz"
+// 				language = "uz"
 
-			}
+// 			}
 
-			var message string
+// 			var message string
 
-			if language == "ru" {
+// 			if language == "ru" {
 
-				message = textRu
+// 				message = textRu
 
-			} else {
+// 			} else {
 
-				message = textUz
+// 				message = textUz
 
-			}
+// 			}
 
-			if message == "" {
+// 			if message == "" {
 
-				app.Logger().Error("Empty message for language", "lang", language)
+// 				app.Logger().Error("Empty message for language", "lang", language)
 
-				continue
+// 				continue
 
-			}
+// 			}
 
-			if pictureFileName != "" && photoErr == nil && len(photoData) > 0 {
-				_, err := Bot.SendPhoto(context.Background(), &bot.SendPhotoParams{
-					ChatID: chatID,
-					Photo: &models.InputFileUpload{
-						Filename: pictureFileName,
-						Data:     bytes.NewReader(photoData),
-					},
-					Caption: stripHTMLTags(message),
-				})
+// 			if pictureFileName != "" && photoErr == nil && len(photoData) > 0 {
+// 				_, err := Bot.SendPhoto(context.Background(), &bot.SendPhotoParams{
+// 					ChatID: chatID,
+// 					Photo: &models.InputFileUpload{
+// 						Filename: pictureFileName,
+// 						Data:     bytes.NewReader(photoData),
+// 					},
+// 					Caption: stripHTMLTags(message),
+// 				})
 
-				if err != nil {
-					app.Logger().Error("Failed to send photo", "chat_id", chatID, "error", err)
-					continue
-				}
+// 				if err != nil {
+// 					app.Logger().Error("Failed to send photo", "chat_id", chatID, "error", err)
+// 					continue
+// 				}
 
-			} else {
+// 			} else {
 
-				_, err := Bot.SendMessage(context.Background(), &bot.SendMessageParams{
+// 				_, err := Bot.SendMessage(context.Background(), &bot.SendMessageParams{
 
-					ChatID: chatID,
+// 					ChatID: chatID,
 
-					Text: stripHTMLTags(message),
-				})
+// 					Text: stripHTMLTags(message),
+// 				})
 
-				if err != nil {
+// 				if err != nil {
 
-					app.Logger().Error("Failed to send message", "chat_id", chatID, "error", err)
+// 					app.Logger().Error("Failed to send message", "chat_id", chatID, "error", err)
 
-					continue
+// 					continue
 
-				}
+// 				}
 
-			}
+// 			}
 
-			app.Logger().Info("Message sent", "chat_id", chatID, "lang", language)
+// 			app.Logger().Info("Message sent", "chat_id", chatID, "lang", language)
 
-		}
+// 		}
 
-	}
+// 	}
 
-}
+// }
