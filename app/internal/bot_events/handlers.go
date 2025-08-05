@@ -404,6 +404,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID:      chatID,
 			Text:        ErrorText,
+			ParseMode:   "Markdown",
 			ReplyMarkup: &models.ReplyKeyboardRemove{},
 		})
 		return
