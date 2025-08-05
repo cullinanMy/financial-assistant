@@ -28,7 +28,7 @@ func (a *AIS) SaveTemporary(file string, comment string, info *model.GeminiRespo
 		return err.Error()
 	}
 
-	if len(info.UserIncomes) == 0 && len(info.UserExpenses) == 0 && len(info.UserDebts) == 0 {
+	if len(info.UserExpenses) == 0 && len(info.UserDebts) == 0 {
 		return ""
 	}
 
@@ -67,26 +67,8 @@ func (a *AIS) CreateBase(id string, userId string) error {
 	var data model.GeminiResponse
 	record.UnmarshalJSONField("info", &data)
 
-	if data.UserIncomes == nil && data.UserExpenses == nil && data.UserDebts == nil {
+	if data.UserExpenses == nil && data.UserDebts == nil {
 		return fmt.Errorf("no info data found")
-	}
-
-	for _, income := range data.UserIncomes {
-		categoryId := a.CategoryId(income.Category, userId)
-		incomeCollection, err := a.app.FindCollectionByNameOrId("userIncomes")
-		if err != nil {
-			return err
-		}
-		incomeRecord := core.NewRecord(incomeCollection)
-		incomeRecord.Set("user", userId)
-		incomeRecord.Set("amount", income.Amount)
-		incomeRecord.Set("currency", income.Currency)
-		incomeRecord.Set("forWhat", income.ForWhat)
-		incomeRecord.Set("essentials", id)
-		incomeRecord.Set("category", categoryId)
-		if err := a.app.Save(incomeRecord); err != nil {
-			return err
-		}
 	}
 
 	for _, expense := range data.UserExpenses {
@@ -98,6 +80,7 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		expenseRecord := core.NewRecord(expenseCollection)
 		expenseRecord.Set("user", userId)
 		expenseRecord.Set("amount", expense.Amount)
+		expenseRecord.Set("type", expense.Type)
 		expenseRecord.Set("currency", expense.Currency)
 		expenseRecord.Set("forWhat", expense.ForWhat)
 		expenseRecord.Set("essentials", id)
@@ -124,7 +107,6 @@ func (a *AIS) CreateBase(id string, userId string) error {
 			return err
 		}
 	}
-	fmt.Println("keldiiii4")
 	return nil
 }
 
@@ -144,7 +126,7 @@ func (a *AIS) DeleteRecord(id string) error {
 	return nil
 }
 
-func (a *AIS) CategoryId(name string,userId string) string {
+func (a *AIS) CategoryId(name string, userId string) string {
 	collection, err := a.app.FindCollectionByNameOrId("user_categories")
 	if err != nil {
 		return ""

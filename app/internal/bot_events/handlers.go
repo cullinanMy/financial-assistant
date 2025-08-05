@@ -39,193 +39,48 @@ func stripHTMLTags(htmlText string) string {
 }
 
 func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models.Update) {
-	chatID := update.Message.Chat.ID
+	chatId := update.Message.Chat.ID
 	text := update.Message.Text
-	userChatIDStr := strconv.FormatInt(chatID, 10)
+	strChatId := fmt.Sprintf("%d", chatId)
+	webAppURL := GetWebAppUrl(strChatId)
 
-	isUser, lang, phone, name := h.service.Authorization().UserExist(userChatIDStr)
-	if !isUser {
-		err := h.service.Authorization().CreateUser(userChatIDStr)
-		if err != nil {
-			fmt.Printf("handleStart: failed to create user: %v\n", err)
-			return
-		}
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
+	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppURL, true)
 
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        stripHTMLTags(h.getText(ChooseLanguages, userChatIDStr)),
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !lang {
-		buttons := [][]models.KeyboardButton{
-			{
-				{Text: UzbLanguage},
-				{Text: RusLanguage},
-			},
-		}
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard:       buttons,
-			ResizeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        ChooseLanguages,
-			ParseMode:   "Markdown",
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !phone {
-		phoneNumberRequest := stripHTMLTags(h.getText(BeforeMenuPhone, userChatIDStr))
-
-		keyboard := models.ReplyKeyboardMarkup{
-			Keyboard: [][]models.KeyboardButton{
-				{
-					{Text: h.getBtn(phoneNumber, userChatIDStr), RequestContact: true},
-				},
-			},
-			ResizeKeyboard:  true,
-			OneTimeKeyboard: true,
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        phoneNumberRequest,
-			ReplyMarkup: keyboard,
-		})
-		return
-	} else if !name {
-		nameRequest := stripHTMLTags(h.getText(BeforeMenuName, userChatIDStr))
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID:      chatID,
-			Text:        nameRequest,
-			ReplyMarkup: &models.ReplyKeyboardRemove{},
-		})
-		return
-	}
-
-	language, _ := h.service.Authorization().UserLanguage(userChatIDStr)
+	language, _ := h.service.Authorization().UserLanguage(strChatId)
 	if language == "" {
 		language = "uz"
 	}
 
-	doingText := stripHTMLTags(h.getText(ExcutingText, userChatIDStr))
+	doingText := stripHTMLTags(h.getText(ExcutingText, strChatId))
 	doingMessage, _ := b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID: chatID,
+		ChatID: chatId,
 		Text:   doingText,
 	})
 
 	geminiPrompt := GetGeminiPromptForReport(text)
 	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
-	financialText := stripHTMLTags(h.getText(FinancialText, userChatIDStr))
+	financialText := stripHTMLTags(h.getText(FinancialText, strChatId))
 	if err != nil {
-		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatID)
+		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatId)
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatID,
+			ChatID: chatId,
 			Text:   financialText,
 		})
 		return
 	}
 
 	var finalBotResponse string
-	if len(geminiResponse.UserIncomes) > 0 || len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
-		if language == "uz" {
-			finalBotResponse += "✅ Moliyaviy ma'lumotlar:\n"
-		} else {
-			finalBotResponse += "✅ Финансовые данные:\n"
-		}
+	if len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
+
 		finalBotResponse += "\n"
-
-		if len(geminiResponse.UserIncomes) > 0 {
-			if language == "uz" {
-				finalBotResponse += "✅ Daromadlar:\n"
-				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %s\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
-				}
-			} else {
-				finalBotResponse += "✅ Доходы:\n"
-				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰 Сумма %s\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
-						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
-				}
-			}
-			finalBotResponse += "\n"
-		}
-
-		if len(geminiResponse.UserExpenses) > 0 {
-			if language == "uz" {
-				finalBotResponse += "❌ Xarajatlar:\n"
-				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %s\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
-				}
-			} else {
-				finalBotResponse += "❌ Расходы:\n"
-				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵Сумма %s\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
-						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
-				}
-			}
-			finalBotResponse += "\n"
-		}
-
-		if len(geminiResponse.UserDebts) > 0 {
-			if language == "uz" {
-				finalBotResponse += "👥 Qarzlar:\n"
-			} else {
-				finalBotResponse += "👥 Долги:\n"
-			}
-			for _, debt := range geminiResponse.UserDebts {
-				if language == "uz" {
-					if debt.Type == "given" {
-						debt.Type = "berilgan"
-					} else {
-						debt.Type = "qabul qilingan"
-					}
-					if debt.DueDate == "" {
-						debt.DueDate = "Aniq emas"
-					}
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %s %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
-				} else {
-
-					if debt.Type == "given" {
-						debt.Type = "предоставлен"
-					} else {
-						debt.Type = "принято"
-					}
-					if debt.DueDate == "" {
-						debt.DueDate = "Без срока"
-					}
-					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %s %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
-						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
-				}
-			}
-			finalBotResponse += "\n"
-		}
 
 		id := h.service.AI().SaveTemporary("", text, geminiResponse)
 		if id != "" {
 
 			buttons := [][]models.InlineKeyboardButton{
 				{
-					{Text: h.getBtn(ApprovedText, userChatIDStr), CallbackData: fmt.Sprintf("approve_%s", id)},
-					{Text: h.getBtn(RejectedText, userChatIDStr), CallbackData: fmt.Sprintf("reject_%s", id)},
+					{Text: h.getBtn(ApprovedText, strChatId), CallbackData: fmt.Sprintf("approve_%s", id)},
+					{Text: h.getBtn(RejectedText, strChatId), CallbackData: fmt.Sprintf("reject_%s", id)},
 				},
 			}
 
@@ -233,12 +88,12 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 				InlineKeyboard: buttons,
 			}
 			b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-				ChatID:    chatID,
+				ChatID:    chatId,
 				MessageID: doingMessage.ID,
 			})
 
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-				ChatID:      chatID,
+				ChatID:      chatId,
 				Text:        finalBotResponse,
 				ReplyMarkup: keyboard,
 			})
@@ -246,15 +101,15 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		}
 	}
 	b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-		ChatID:    chatID,
+		ChatID:    chatId,
 		MessageID: doingMessage.ID,
 	})
 	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID: chatID,
-		Text:   stripHTMLTags(h.getText(FinancialText, userChatIDStr)),
+		ChatID: chatId,
+		Text:   stripHTMLTags(h.getText(FinancialText, strChatId)),
 	})
 	if err != nil {
-		h.logger.Error("Error sending default message", "error", err, "chatID", chatID)
+		h.logger.Error("Error sending default message", "error", err, "chatID", chatId)
 	}
 }
 
@@ -266,7 +121,7 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
 }
 
-func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string, isVoiceMsg bool) {
+func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string, isVoiceMsgOrDefault bool) {
 	isUser, lang, phone, name := h.service.Authorization().UserExist(chatId)
 	if !isUser {
 		err := h.service.Authorization().CreateUser(chatId)
@@ -290,7 +145,7 @@ func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, ch
 		return
 	}
 
-	if isVoiceMsg {
+	if isVoiceMsgOrDefault {
 		return
 	}
 
@@ -599,87 +454,10 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 		return
 	}
 
-	var finalBotResponse string
-	if len(geminiResponse.UserIncomes) > 0 || len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
-		if language == "uz" {
-			finalBotResponse += "✅ Moliyaviy ma'lumotlar:\n"
-		} else {
-			finalBotResponse += "✅ Финансовые данные:\n"
-		}
-		finalBotResponse += "\n"
-
-		if len(geminiResponse.UserIncomes) > 0 {
-			if language == "uz" {
-				finalBotResponse += "✅ Daromadlar:\n"
-				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰Miqdor: %s\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
-				}
-			} else {
-				finalBotResponse += "✅ Доходы:\n"
-				for _, income := range geminiResponse.UserIncomes {
-					finalBotResponse += fmt.Sprintf("- 💰 Сумма %s\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
-						FormatNumber(income.Amount), income.Currency, income.ForWhat, income.Category)
-				}
-			}
-			finalBotResponse += "\n"
-		}
-
-		if len(geminiResponse.UserExpenses) > 0 {
-			if language == "uz" {
-				finalBotResponse += "❌ Xarajatlar:\n"
-				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵 Miqdor: %s\n- Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
-						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
-				}
-			} else {
-				finalBotResponse += "❌ Расходы:\n"
-				for _, expense := range geminiResponse.UserExpenses {
-					finalBotResponse += fmt.Sprintf("- 💵Сумма %s\n- Валюта%s\n- Что за %s\n- 📁 Категория: %s\n",
-						FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
-				}
-			}
-			finalBotResponse += "\n"
-		}
-
-		if len(geminiResponse.UserDebts) > 0 {
-			if language == "uz" {
-				finalBotResponse += "👥 Qarzlar:\n"
-			} else {
-				finalBotResponse += "👥 Долги:\n"
-			}
-			for _, debt := range geminiResponse.UserDebts {
-				if language == "uz" {
-					if debt.Type == "given" {
-						debt.Type = "berilgan"
-					} else {
-						debt.Type = "qabul qilingan"
-					}
-					if debt.DueDate == "" {
-						debt.DueDate = "Aniq emas"
-					}
-					finalBotResponse += fmt.Sprintf("- 👤 Kimdan/kimga: %s\n- 💵 Miqdor: %s %s\n- 🔄 Turi: %s\n- 📅 Muddat: %s\n",
-						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
-				} else {
-
-					if debt.Type == "given" {
-						debt.Type = "предоставлен"
-					} else {
-						debt.Type = "принято"
-					}
-					if debt.DueDate == "" {
-						debt.DueDate = "Без срока"
-					}
-					finalBotResponse += fmt.Sprintf("- 👤 Кому/Кого: %s\n- 💵 Сумма: %s %s\n- 🔄 Тип: %s\n- 📅 Срок: %s\n",
-						debt.Whom, FormatNumber(debt.Amount), debt.Currency, debt.Type, debt.DueDate)
-				}
-			}
-			finalBotResponse += "\n"
-		}
-
+	if len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
+		finalBotResponse := model.ReturnTextExpensesDebts(language, geminiResponse.UserExpenses, geminiResponse.UserDebts)
 		id := h.service.AI().SaveTemporary(fileURL, transcribedText, geminiResponse)
 		if id != "" {
-
 			buttons := [][]models.InlineKeyboardButton{
 				{
 					{Text: h.getBtn(ApprovedText, strChatId), CallbackData: fmt.Sprintf("approve_%s", id)},
