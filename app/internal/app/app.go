@@ -16,7 +16,7 @@ import (
 	"gitlab.yurtal.tech/company/hisobai/internal/service"
 	"gitlab.yurtal.tech/company/hisobai/pkg/ai"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
-	// "gitlab.yurtal.tech/company/hisobai/internal/cron"
+	_"gitlab.yurtal.tech/company/hisobai/internal/cron"
 )
 
 func NewApp(cfg *config.Config) *pocketbase.PocketBase {
