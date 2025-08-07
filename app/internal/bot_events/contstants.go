@@ -5,6 +5,7 @@ import "fmt"
 const (
 	MaxVoiceDuration = 25
 	WebAppUrl        = "https://hisoblaai.yurtal.tech"
+	CommandReport    = "report"
 )
 
 func GetWebAppUrl(chatId string) string {

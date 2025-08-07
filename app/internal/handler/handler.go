@@ -8,6 +8,7 @@ import (
 	"log/slog"
 )
 
+
 type Handler struct {
 	logger  *slog.Logger
 	service service.I
@@ -15,7 +16,13 @@ type Handler struct {
 }
 
 func (h *Handler) Register(router *router.Router[*core.RequestEvent]) {
-	
+	api := router.Group("/api/v1")
+	{
+		financial := api.Group("/financial")
+		{
+			financial.POST("/summary", h.GetFinancialSummary)
+		}
+	}
 }
 
 func NewHandler(logger *slog.Logger, service service.I, cfg *config.Config) *Handler {

@@ -7,11 +7,15 @@ import (
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
 	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
+	"time"
 )
 type AI interface {
       SaveTemporary(file string, comment string,info *model.GeminiResponse)string
 	  CreateBase(id string,userId string)error
 	  DeleteRecord(id string)error
+}
+type FinancialI interface {
+	GetFinancialSummary(userID string, fromDate, toDate time.Time) (*model.FinancialSummary, error)
 }
 type AuthI interface {
 	OtpRequest(e *core.RecordCreateOTPRequestEvent) error
@@ -31,12 +35,14 @@ type I interface {
 	Authorization() AuthI
 	Button() ButtonI
 	AI() AI
+	Financial() FinancialI
 }
 
 type service struct {
 	auth AuthI
 	button ButtonI
 	ai AI
+	financial FinancialI
 }
 
 func (s *service) Button() ButtonI {
@@ -50,10 +56,15 @@ func (s *service) Authorization() AuthI {
 func (s *service) AI() AI {
 	return s.ai
 }
+
+func (s *service) Financial() FinancialI {
+	return s.financial
+}
 func NewService(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) I {
 	return &service{
 		auth: NewAuthS(cfg, repo, bot, app),
 		button: NewButtonS(repo, bot),
 		ai: NewAIS(cfg, repo, bot, app),
+		financial: NewFinancialS(app, repo),
 	}
 }
