@@ -69,10 +69,8 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		return
 	}
 
-	var finalBotResponse string
 	if len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
-
-		finalBotResponse += "\n"
+		finalBotResponse := model.ReturnTextExpensesDebts(language, geminiResponse.UserExpenses, geminiResponse.UserDebts)
 
 		id := h.service.AI().SaveTemporary("", text, geminiResponse)
 		if id != "" {
