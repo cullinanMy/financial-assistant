@@ -132,8 +132,9 @@ func (a *AIS) CategoryId(name string, userId string) string {
 		return ""
 	}
 
-	record, err := a.app.FindFirstRecordByFilter(collection, "name={:name}", dbx.Params{
+	record, err := a.app.FindFirstRecordByFilter(collection, "name={:name} && user={:user}", dbx.Params{
 		"name": name,
+		"user": userId,
 	})
 	if err != nil {
 		newRecord := core.NewRecord(collection)
