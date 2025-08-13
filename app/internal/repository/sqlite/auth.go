@@ -18,7 +18,7 @@ type AuthorizationSqlite struct {
 func (b *AuthorizationSqlite) UserExist(chatID string) (*model.User, error) {
 	var user model.User
 	queryStr := fmt.Sprintf(`
-		SELECT id, email, password, chatId, name, phone, verified, language
+		SELECT id, email, password, chatId, name, phone, verified, language,messages
         FROM %s
         WHERE chatId = {:chatId}`, model.UsersCollection)
 
@@ -51,6 +51,7 @@ func (b *AuthorizationSqlite) UpdateUserField(chatID string, field string, value
 		"language":        true,
 		"phone":           true,
 		"isPaid":          true,
+		"messages":    true,
 	}
 	if value == "" {
 		fmt.Printf("value is ampty\n")

@@ -148,6 +148,31 @@ func (b *AuthS) UserId(chatID string) (string, error) {
 	return user.ID, nil
 
 }
+
+func (b *AuthS) UserMessageCount(chatID string) (int, error) {
+	user, err := b.repo.Authorization().UserExist(chatID)
+	if err != nil {
+		return 0, err
+	}
+	if user == nil {
+		return 0, nil
+	}
+	fmt.Println("user.Messages", user.Messages)
+	return user.Messages, nil
+}
+
+func (b *AuthS) UserUpdateMessageCount(chatID string) error {
+	user, err := b.repo.Authorization().UserExist(chatID)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("user not found")
+	}
+	newMessageCount := user.Messages + 1
+	b.repo.Authorization().UpdateUserField(chatID, "messages", newMessageCount)
+	return nil
+}
 func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) *AuthS {
 	return &AuthS{
 		cfg:  cfg,

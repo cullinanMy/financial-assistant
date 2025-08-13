@@ -27,4 +27,5 @@ const (
 	CompanyAbout    = "companyAbout"
 	BeforeMenuName  = "BeforeMenuName"
 	NameUpdated     = "NameUpdated"
+	LimitText       = "LimitText"
 )

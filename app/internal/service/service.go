@@ -26,6 +26,8 @@ type AuthI interface {
 	UserLanguage(chatID string) (string, error)
 	UserName(chatID string) string
 	UserId(chatID string) (string, error)
+	UserUpdateMessageCount(chatID string) error
+	UserMessageCount(chatID string) (int, error)
 }
 type ButtonI interface {
 	Get(string, string) (string, error)

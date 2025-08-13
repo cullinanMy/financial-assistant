@@ -43,6 +43,15 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 	text := update.Message.Text
 	strChatId := fmt.Sprintf("%d", chatId)
 	webAppURL := GetWebAppUrl(strChatId)
+	count, _ := h.service.Authorization().UserMessageCount(strChatId)
+	if count > 50 {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   stripHTMLTags(h.getText(LimitText, strChatId)),
+		})
+		return
+	}
+	h.service.Authorization().UserUpdateMessageCount(strChatId)	
 
 	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppURL, true)
 
@@ -117,7 +126,14 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
 	webAppURL := GetWebAppUrl(strchatId)
-
+	count, _ := h.service.Authorization().UserMessageCount(strchatId)
+	if count > 50 {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatID,
+			Text:   stripHTMLTags(h.getText(LimitText, strchatId)),
+		})
+		return
+	}
 	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
 }
 
@@ -359,6 +375,15 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
 	webAppUrl := GetWebAppUrl(strChatId)
+	count, _ := h.service.Authorization().UserMessageCount(strChatId)
+	if count > 50 {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: chatId,
+			Text:   stripHTMLTags(h.getText(LimitText, strChatId)),
+		})
+		return
+	}
+	h.service.Authorization().UserUpdateMessageCount(strChatId)
 
 	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppUrl, true)
 

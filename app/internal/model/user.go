@@ -16,4 +16,5 @@ type User struct {
 	Phone    string   `json:"phone"`
 	Verified bool     `json:"verified"`
 	Language Language `json:"language"`
+	Messages int `json:"messages" db:"messages"`
 }
