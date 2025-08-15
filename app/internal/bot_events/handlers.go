@@ -415,63 +415,9 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	}
 
 	fileURL := b.FileDownloadLink(file)
-	transcribedText, err := h.voicetotextClient.TranscribeAudio(fileURL, language, false)
-	if err != nil {
-		h.logger.Error("Error transcribing voice with Aisha", "error", err, "chatID", chatId)
-		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-			ChatID:    chatId,
-			MessageID: doingMessage.ID,
-		})
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatId,
-			Text:   stripHTMLTags(h.getText(FinancialText, strChatId)),
-		})
-		return
-	}
+	geminiPrompt := GetGeminiPromptForAudioReport()
 
-	if transcribedText == "" || strings.TrimSpace(transcribedText) == "" {
-		h.logger.Warn("No speech detected in audio message", "chatID", chatId)
-		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-			ChatID:    chatId,
-			MessageID: doingMessage.ID,
-		})
-
-		var noSpeechMessage string
-		if language == "uz" {
-			noSpeechMessage = "❌ Ovozli xabarda hech qanday nutq topilmadi. Iltimos, aniqroq gapiring yoki matn yuboring."
-		} else {
-			noSpeechMessage = "❌ В голосовом сообщении не обнаружено речи. Пожалуйста, говорите четче или отправьте текст."
-		}
-
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatId,
-			Text:   noSpeechMessage,
-		})
-		return
-	}
-
-	extracText := stripHTMLTags(h.getText(ExtractedText, strChatId))
-	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID: chatId,
-		Text:   extracText + ":\n" + transcribedText,
-	})
-
-	if transcribedText == "" {
-		h.logger.Warn("Aisha returned empty transcribed text", "chatID", chatId)
-		_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
-			ChatID:    chatId,
-			MessageID: doingMessage.ID,
-		})
-		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-			ChatID: chatId,
-			Text:   stripHTMLTags(h.getText(FinancialText, strChatId)),
-		})
-		return
-	}
-
-	geminiPrompt := GetGeminiPromptForReport(transcribedText)
-
-	geminiResponse, err := h.geminiClient.RespondGemini(geminiPrompt)
+	geminiResponse, err := h.geminiClient.RespondToAudioGemini(geminiPrompt,fileURL)
 	if err != nil {
 		h.logger.Error("Error querying Gemini API", "error", err, "chatID", chatId)
 		return
@@ -479,7 +425,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 
 	if len(geminiResponse.UserExpenses) > 0 || len(geminiResponse.UserDebts) > 0 {
 		finalBotResponse := model.ReturnTextExpensesDebts(language, geminiResponse.UserExpenses, geminiResponse.UserDebts)
-		id := h.service.AI().SaveTemporary(fileURL, transcribedText, geminiResponse)
+		id := h.service.AI().SaveTemporary(fileURL, "", geminiResponse)
 		if id != "" {
 			buttons := [][]models.InlineKeyboardButton{
 				{
