@@ -7,11 +7,14 @@ import (
 
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
 
+	"io"
 	"net/http"
 	"net/url"
 	"os"
-	"io"
+    // "path/filepath"
+
 	"google.golang.org/genai"
+    "strings"
 )
 
 type Client struct {
@@ -37,7 +40,7 @@ func (c *Client) RespondGemini(prompt string) (*model.GeminiResponse, error) {
 
 	result, err := c.client.Models.GenerateContent(
 		ctx,
-		"gemini-2.5-pro",
+		"gemini-2.5-flash",
 		[]*genai.Content{genai.NewContentFromText(prompt, genai.RoleUser)},
 		&genai.GenerateContentConfig{
 			ResponseMIMEType: "application/json",
@@ -65,97 +68,88 @@ func isURL(path string) bool {
 	return err == nil && u.Scheme != "" && u.Host != ""
 }
 
-
-
 func (c *Client) RespondToAudioGemini(prompt string, audioPath string) (*model.GeminiResponse, error) {
-    ctx := context.Background()
+	ctx := context.Background()
 
-    var filePathToUpload string
-    var cleanup func()
-    defer func() {
-        if cleanup != nil {
-            cleanup()
-        }
-    }()
+	var audioData []byte
+	var err error
 
-    if isURL(audioPath) {
-        // --- STEP 1: Download the audio from the URL to a temporary local file.
-        resp, err := http.Get(audioPath)
-        if err != nil {
-            return nil, fmt.Errorf("failed to download audio from URL: %w", err)
-        }
-        defer resp.Body.Close()
+	if isURL(audioPath) {
+		resp, err := http.Get(audioPath)
+		if err != nil {
+			return nil, fmt.Errorf("failed to download audio from URL: %w", err)
+		}
+		defer resp.Body.Close()
 
-        // Create a temporary file to store the downloaded audio.
-        tempFile, err := os.CreateTemp("", "gemini-audio-*.mp3")
-        if err != nil {
-            return nil, fmt.Errorf("failed to create temporary file: %w", err)
-        }
-        defer tempFile.Close()
+		audioData, err = io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read audio data from URL: %w", err)
+		}
+	} else {
+		file, err := os.Open(audioPath)
+		if err != nil {
+			return nil, fmt.Errorf("failed to open local audio file: %w", err)
+		}
+		defer file.Close()
 
-        // Now, copy the downloaded data into the temporary file.
-        if _, err := io.Copy(tempFile, resp.Body); err != nil {
-            return nil, fmt.Errorf("failed to save downloaded audio: %w", err)
-        }
+		audioData, err = io.ReadAll(file)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read local audio file: %w", err)
+		}
+	}
+	const mimeType = "audio/ogg"
 
-        // The path to upload is our new temporary file's path.
-        filePathToUpload = tempFile.Name()
+	if len(audioData) > 15*1024*1024 {
+		return nil, fmt.Errorf("audio file too large: %d bytes (max ~15MB)", len(audioData))
+	}
 
-        // Set up the cleanup function to remove the temporary file.
-        cleanup = func() {
-            os.Remove(filePathToUpload)
-        }
+	parts := []*genai.Part{
+		genai.NewPartFromText(prompt),
+		{
+			InlineData: &genai.Blob{
+				MIMEType: mimeType,
+				Data:     audioData,
+			},
+		},
+	}
+	contents := []*genai.Content{
+		genai.NewContentFromParts(parts, genai.RoleUser),
+	}
 
-    } else {
-        // --- STEP 2: Handle local file paths directly.
-        // No need to create a temporary file; just use the original path.
-        filePathToUpload = audioPath
-    }
+	result, err := c.client.Models.GenerateContent(
+		ctx,
+		"gemini-2.5-pro", 
+		contents,
+		&genai.GenerateContentConfig{
+			ResponseMIMEType: "application/json",
+		},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate content: %w", err)
+	}
 
-    // Now, upload the file using the correct local path, which is valid in both cases.
-    uploadedFile, err := c.client.Files.UploadFromPath(
-        ctx,
-        filePathToUpload,
-        nil,
-    )
-    if err != nil {
-        return nil, fmt.Errorf("failed to upload audio file: %w", err)
-    }
-    if uploadedFile == nil {
-        return nil, fmt.Errorf("uploaded file is nil")
-    }
+	fmt.Printf("RAW GEMINI RESPONSE: %+v\n", result)
 
-    // --- The rest of your code remains largely the same.
-    parts := []*genai.Part{
-        genai.NewPartFromText(prompt),
-        genai.NewPartFromURI(uploadedFile.URI, uploadedFile.MIMEType),
-    }
-    contents := []*genai.Content{
-        genai.NewContentFromParts(parts, genai.RoleUser),
-    }
-    result, err := c.client.Models.GenerateContent(
-        ctx,
-        "gemini-2.5-pro",
-        contents,
-        &genai.GenerateContentConfig{
-            ResponseMIMEType: "application/json",
-        },
-    )
-    if err != nil {
-        return nil, fmt.Errorf("failed to generate content: %w", err)
-    }
+	if result == nil || len(result.Candidates) == 0 ||
+		result.Candidates[0].Content == nil ||
+		len(result.Candidates[0].Content.Parts) == 0 {
+		return nil, fmt.Errorf("no content candidates or parts found in the Gemini response")
+	}
 
-    if result == nil || len(result.Candidates) == 0 || result.Candidates[0].Content == nil || len(result.Candidates[0].Content.Parts) == 0 {
-        return nil, fmt.Errorf("no content candidates or parts found in the Gemini response")
-    }
+	rawJSONString := result.Text()
+	if rawJSONString == "" {
+		return nil, fmt.Errorf("gemini response text is empty")
+	}
 
-    rawJSONString := result.Text()
+	var parsedResponse model.GeminiResponse
+	if err := json.Unmarshal([]byte(rawJSONString), &parsedResponse); err != nil {
+		cleanRawString := strings.ReplaceAll(rawJSONString, "\n", "")
+		cleanRawString = strings.TrimPrefix(cleanRawString, "```json")
+		cleanRawString = strings.TrimSuffix(cleanRawString, "```")
+		if err := json.Unmarshal([]byte(cleanRawString), &parsedResponse); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal JSON: %w (raw: %s)", err, cleanRawString)
+		}
+	}
 
-    var parsedResponse model.GeminiResponse
-    if err := json.Unmarshal([]byte(rawJSONString), &parsedResponse); err != nil {
-        return nil, fmt.Errorf("failed to unmarshal JSON response: %w (raw response: %s)", err, rawJSONString)
-    }
-
-    return &parsedResponse, nil
+	return &parsedResponse, nil
 }
-
