@@ -1,18 +1,20 @@
 package service
 
 import (
+	"time"
+
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
-	"gitlab.yurtal.tech/company/hisobai/internal/repository"
 	"gitlab.yurtal.tech/company/hisobai/internal/config"
-	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 	"gitlab.yurtal.tech/company/hisobai/internal/model"
-	"time"
+	"gitlab.yurtal.tech/company/hisobai/internal/repository"
+	"gitlab.yurtal.tech/company/hisobai/pkg/telegram"
 )
+
 type AI interface {
-      SaveTemporary(file string, comment string,info *model.GeminiResponse)string
-	  CreateBase(id string,userId string)error
-	  DeleteRecord(id string)error
+	SaveTemporary(file string, comment string, info *model.GeminiResponse) string
+	CreateBase(id string, userId string) error
+	DeleteRecord(id string) error
 }
 type FinancialI interface {
 	GetFinancialSummary(userID string, fromDate, toDate time.Time) (*model.FinancialSummary, error)
@@ -21,6 +23,7 @@ type AuthI interface {
 	OtpRequest(e *core.RecordCreateOTPRequestEvent) error
 	AuthWithOTP(e *core.RecordAuthWithOTPRequestEvent) error
 	UserExist(chatID string) (bool, bool, bool, bool)
+	GetUserByChatId(chatID string) (*core.Record, error)
 	UserUpdate(chatID string, field string, value interface{}) error
 	CreateUser(chatID string) error
 	UserLanguage(chatID string) (string, error)
@@ -28,6 +31,7 @@ type AuthI interface {
 	UserId(chatID string) (string, error)
 	UserUpdateMessageCount(chatID string) error
 	UserMessageCount(chatID string) (int, error)
+	UpdateUserTour(user *core.Record) error
 }
 type ButtonI interface {
 	Get(string, string) (string, error)
@@ -41,9 +45,9 @@ type I interface {
 }
 
 type service struct {
-	auth AuthI
-	button ButtonI
-	ai AI
+	auth      AuthI
+	button    ButtonI
+	ai        AI
 	financial FinancialI
 }
 
@@ -64,9 +68,9 @@ func (s *service) Financial() FinancialI {
 }
 func NewService(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) I {
 	return &service{
-		auth: NewAuthS(cfg, repo, bot, app),
-		button: NewButtonS(repo, bot),
-		ai: NewAIS(cfg, repo, bot, app),
+		auth:      NewAuthS(cfg, repo, bot, app),
+		button:    NewButtonS(repo, bot),
+		ai:        NewAIS(cfg, repo, bot, app),
 		financial: NewFinancialS(app, repo),
 	}
 }
