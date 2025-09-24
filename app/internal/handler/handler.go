@@ -24,7 +24,6 @@ func (h *Handler) Register(router *router.Router[*core.RequestEvent]) {
 		}
 		temporary := api.Group("/temporary")
 		{
-			temporary.POST("/update-all-isTourDone", h.UpdateAllIsTourDone)
 			temporary.POST("/updateWhen", h.updateWhen)
 		}
 	}
