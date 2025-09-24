@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"math/rand"
@@ -83,6 +84,17 @@ func (b *AuthS) UserExist(chatID string) (bool, bool, bool, bool) {
 	hasPhone := user.Phone != ""
 	hasName := user.Name != ""
 	return true, hasLanguage, hasPhone, hasName
+}
+
+func (b *AuthS) GetUserByChatId(chatID string) (*core.Record, error) {
+	user, err := b.app.App.FindFirstRecordByData(model.UsersCollection, "chatId", chatID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if user == nil {
+		return nil, nil
+	}
+	return user, nil
 }
 
 func (b *AuthS) UserUpdate(chatID string, field string, value interface{}) error {
@@ -173,6 +185,17 @@ func (b *AuthS) UserUpdateMessageCount(chatID string) error {
 	b.repo.Authorization().UpdateUserField(chatID, "messages", newMessageCount)
 	return nil
 }
+
+func (b *AuthS) UpdateUserTour(user *core.Record) error {
+	completedTourCount := user.GetInt("completedTourCount")
+	completedTourCount++
+	if completedTourCount >= model.MaxTourCount {
+		user.Set("isTourDone", true)
+	}
+	user.Set("completedTourCount", completedTourCount)
+	return b.app.Save(user)
+}
+
 func NewAuthS(cfg *config.Config, repo repository.I, bot *telegram.TgBot, app *pocketbase.PocketBase) *AuthS {
 	return &AuthS{
 		cfg:  cfg,

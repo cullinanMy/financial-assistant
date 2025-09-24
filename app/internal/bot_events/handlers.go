@@ -42,7 +42,6 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 	chatId := update.Message.Chat.ID
 	text := update.Message.Text
 	strChatId := fmt.Sprintf("%d", chatId)
-	webAppURL := GetWebAppUrl(strChatId)
 	count, _ := h.service.Authorization().UserMessageCount(strChatId)
 	if count > 50 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -51,9 +50,9 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 		})
 		return
 	}
-	h.service.Authorization().UserUpdateMessageCount(strChatId)	
+	h.service.Authorization().UserUpdateMessageCount(strChatId)
 
-	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppURL, true)
+	h.checkForUserLangPhoneName(ctx, b, strChatId, true)
 
 	language, _ := h.service.Authorization().UserLanguage(strChatId)
 	if language == "" {
@@ -123,7 +122,6 @@ func (h *BotEvent) handleDefault(ctx context.Context, b *bot.Bot, update *models
 func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := GetWebAppUrl(strchatId)
 	count, _ := h.service.Authorization().UserMessageCount(strchatId)
 	if count > 50 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -132,12 +130,17 @@ func (h *BotEvent) handleStart(ctx context.Context, b *bot.Bot, update *models.U
 		})
 		return
 	}
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, false)
 }
 
-func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, webAppURL string, isVoiceMsgOrDefault bool) {
-	isUser, lang, phone, name := h.service.Authorization().UserExist(chatId)
-	if !isUser {
+func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, chatId string, isVoiceMsgOrDefault bool) {
+	webAppURL := GetWebAppUrl(chatId)
+	user, err := h.service.Authorization().GetUserByChatId(chatId)
+	if err != nil {
+		fmt.Printf("handleStart: failed to get user: %v\n", err)
+		return
+	}
+	if user == nil {
 		err := h.service.Authorization().CreateUser(chatId)
 		if err != nil {
 			fmt.Printf("handleStart: failed to create user: %v\n", err)
@@ -146,15 +149,22 @@ func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, ch
 		h.languageSelectionKeyboard(ctx, b, chatId)
 		return
 	}
-	if !lang {
+
+	lang := user.GetString("language")
+	phone := user.GetString("phone")
+	name := user.GetString("name")
+	isTourDone := user.GetBool("isTourDone")
+	completedTourCount := user.GetInt("completedTourCount")
+
+	if lang == "" {
 		h.languageSelectionKeyboard(ctx, b, chatId)
 		return
 	}
-	if !phone {
+	if phone == "" {
 		h.phoneNumberKeyboard(ctx, chatId, b)
 		return
 	}
-	if !name {
+	if name == "" {
 		h.nameKeyboard(ctx, b, chatId)
 		return
 	}
@@ -163,7 +173,26 @@ func (h *BotEvent) checkForUserLangPhoneName(ctx context.Context, b *bot.Bot, ch
 		return
 	}
 
+	if !isTourDone {
+		h.tourKeyboard(ctx, b, chatId, completedTourCount)
+		return
+	}
+
 	h.mainMenuKeyboard(ctx, b, chatId, webAppURL)
+}
+
+func (h *BotEvent) tourKeyboard(ctx context.Context, b *bot.Bot, chatId string, completedTourCount int) {
+	tourNumber := completedTourCount + 1
+	tourTitle := TourCommentPrefix + fmt.Sprintf("%d", tourNumber)
+	text := stripHTMLTags(h.getText(tourTitle, chatId))
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: chatId,
+		Text:   text,
+		ReplyMarkup: &models.ReplyKeyboardRemove{
+			RemoveKeyboard: true,
+		},
+	})
 }
 
 func (h *BotEvent) mainMenuKeyboard(ctx context.Context, b *bot.Bot, chatId string, webAppURL string) {
@@ -214,7 +243,6 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 	chatID := update.Message.Chat.ID
 	messageText := update.Message.Text
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := GetWebAppUrl(strchatId)
 
 	var selectedLang string
 	switch messageText {
@@ -233,7 +261,7 @@ func (h *BotEvent) handleLanguageSelection(ctx context.Context, b *bot.Bot, upda
 		return
 	}
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, false)
 }
 
 func (h *BotEvent) phoneNumberKeyboard(ctx context.Context, chatId string, b *bot.Bot) {
@@ -259,11 +287,10 @@ func (h *BotEvent) phoneNumberKeyboard(ctx context.Context, chatId string, b *bo
 func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppUrl := GetWebAppUrl(strchatId)
 	_, _, hasPhone, _ := h.service.Authorization().UserExist(strchatId)
 
 	if hasPhone {
-		h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl, false)
+		h.checkForUserLangPhoneName(ctx, b, strchatId, false)
 		return
 	}
 
@@ -286,7 +313,7 @@ func (h *BotEvent) handlePhoneNumber(ctx context.Context, b *bot.Bot, update *mo
 		return
 	}
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppUrl, false)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, false)
 }
 
 func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) {
@@ -304,7 +331,6 @@ func (h *BotEvent) nameKeyboard(ctx context.Context, b *bot.Bot, chatId string) 
 func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatID := update.Message.Chat.ID
 	strchatId := strconv.FormatInt(chatID, 10)
-	webAppURL := GetWebAppUrl(strchatId)
 
 	if h.service.Authorization().UserName(strchatId) != "" {
 		h.handleDefault(ctx, b, update)
@@ -332,7 +358,7 @@ func (h *BotEvent) handleName(ctx context.Context, b *bot.Bot, update *models.Up
 		ParseMode: "Markdown",
 	})
 
-	h.checkForUserLangPhoneName(ctx, b, strchatId, webAppURL, false)
+	h.checkForUserLangPhoneName(ctx, b, strchatId, false)
 }
 
 func (h *BotEvent) handleHelp(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -372,7 +398,6 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	chatId := update.Message.Chat.ID
 	voice := update.Message.Voice
 	strChatId := strconv.FormatInt(chatId, 10)
-	webAppUrl := GetWebAppUrl(strChatId)
 	count, _ := h.service.Authorization().UserMessageCount(strChatId)
 	if count > 50 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -383,7 +408,7 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 	}
 	h.service.Authorization().UserUpdateMessageCount(strChatId)
 
-	h.checkForUserLangPhoneName(ctx, b, strChatId, webAppUrl, true)
+	h.checkForUserLangPhoneName(ctx, b, strChatId, true)
 
 	if voice.Duration > MaxVoiceDuration {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
@@ -465,9 +490,21 @@ func (h *BotEvent) handleVoice(ctx context.Context, b *bot.Bot, update *models.U
 
 func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *models.Update) {
 	chatId := update.CallbackQuery.Message.Message.Chat.ID
+	chatIdStr := fmt.Sprintf("%d", chatId)
 	messageId := update.CallbackQuery.Message.Message.ID
 	callbackData := update.CallbackQuery.Data
-	userId, _ := h.service.Authorization().UserId(strconv.FormatInt(chatId, 10))
+
+	user, err := h.service.Authorization().GetUserByChatId(chatIdStr)
+	if err != nil {
+		return
+	}
+	if user == nil {
+		return
+	}
+
+	userId := user.GetString("id")
+	isTourDone := user.GetBool("isTourDone")
+	completedTourCount := user.GetInt("completedTourCount")
 
 	if strings.HasPrefix(callbackData, "approve_") {
 		id := strings.TrimPrefix(callbackData, "approve_")
@@ -475,10 +512,12 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 		if id == "" {
 			return
 		}
-		err := h.service.AI().CreateBase(id, userId)
-		if err != nil {
-			h.logger.Error("Failed to create base", "error", err, "userId", userId, "recordId", id)
-			return
+		if isTourDone {
+			err := h.service.AI().CreateBase(id, userId)
+			if err != nil {
+				h.logger.Error("Failed to create base", "error", err, "userId", userId, "recordId", id)
+				return
+			}
 		}
 
 		_, err = b.EditMessageReplyMarkup(ctx, &bot.EditMessageReplyMarkupParams{
@@ -490,7 +529,7 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 			h.logger.Error("Error removing keyboard", "error", err, "chatID", chatId)
 		}
 
-		msg := stripHTMLTags(h.getText(SuccessText, strconv.FormatInt(chatId, 10)))
+		msg := stripHTMLTags(h.getText(SuccessText, chatIdStr))
 		_, err = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatId,
 			Text:   msg,
@@ -503,9 +542,15 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 		if id == "" {
 			return
 		}
-		h.service.AI().DeleteRecord(id)
+		if isTourDone {
+			err := h.service.AI().DeleteRecord(id)
+			if err != nil {
+				h.logger.Error("Failed to delete record", "error", err, "userId", userId, "recordId", id)
+				return
+			}
+		}
 
-		msg := stripHTMLTags(h.getText(ErrorText, strconv.FormatInt(chatId, 10)))
+		msg := stripHTMLTags(h.getText(ErrorText, chatIdStr))
 		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
 			ChatID:      chatId,
 			MessageID:   messageId,
@@ -516,5 +561,23 @@ func (h *BotEvent) handleCallbackQuery(ctx context.Context, b *bot.Bot, update *
 			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
 		}
 	}
-
+	if completedTourCount < model.MaxTourCount {
+		err := h.service.Authorization().UpdateUserTour(user)
+		if err != nil {
+			h.logger.Error("Error updating user tour", "error", err, "chatID", chatId)
+		}
+		h.checkForUserLangPhoneName(ctx, b, chatIdStr, false)
+	}
+	if completedTourCount+1 == model.MaxTourCount {
+		msg := stripHTMLTags(h.getText(TourFinalComment, chatIdStr))
+		_, err := b.EditMessageText(ctx, &bot.EditMessageTextParams{
+			ChatID:      chatId,
+			MessageID:   messageId,
+			Text:        msg,
+			ReplyMarkup: nil,
+		})
+		if err != nil {
+			h.logger.Error("Error editing message", "error", err, "chatID", chatId)
+		}
+	}
 }
