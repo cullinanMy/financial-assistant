@@ -85,6 +85,7 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		expenseRecord.Set("forWhat", expense.ForWhat)
 		expenseRecord.Set("essentials", id)
 		expenseRecord.Set("category", categoryId)
+		expenseRecord.Set("when", expense.When)
 		if err := a.app.Save(expenseRecord); err != nil {
 			return err
 		}
@@ -102,7 +103,8 @@ func (a *AIS) CreateBase(id string, userId string) error {
 		debtRecord.Set("currency", debt.Currency)
 		debtRecord.Set("type", debt.Type)
 		debtRecord.Set("essentials", id)
-		debtRecord.Set("when", debt.DueDate)
+		debtRecord.Set("when", debt.When)
+		debtRecord.Set("dueDate", debt.DueDate)
 		if err := a.app.Save(debtRecord); err != nil {
 			return err
 		}

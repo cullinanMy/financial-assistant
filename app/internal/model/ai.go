@@ -11,6 +11,7 @@ type UserExpense struct {
 	ForWhat  string  `json:"forWhat"`
 	Category string  `json:"category"`
 	Type     string  `json:"type"`
+	When     string  `json:"when"`
 }
 
 type UserDebt struct {
@@ -19,6 +20,7 @@ type UserDebt struct {
 	Currency string  `json:"currency"`
 	Type     string  `json:"type"`
 	DueDate  string  `json:"dueDate"`
+	When     string  `json:"when"`
 }
 
 type GeminiResponse struct {

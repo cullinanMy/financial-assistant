@@ -40,7 +40,7 @@ func (c *Client) RespondGemini(prompt string) (*model.GeminiResponse, error) {
 
 	result, err := c.client.Models.GenerateContent(
 		ctx,
-		"gemini-2.5-flash",
+		"gemini-2.5-pro",
 		[]*genai.Content{genai.NewContentFromText(prompt, genai.RoleUser)},
 		&genai.GenerateContentConfig{
 			ResponseMIMEType: "application/json",

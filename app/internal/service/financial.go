@@ -41,7 +41,7 @@ func (s *FinancialS) GetFinancialSummary(userID string, fromDate, toDate time.Ti
 
 	summary := model.FinancialSummary{}
 
-	records, err := s.app.FindRecordsByFilter(collection, "user = {:userID} && created >= {:fromDate} && created <= {:toDate}", "", 0, 0, dbx.Params{
+	records, err := s.app.FindRecordsByFilter(collection, "user = {:userID} && when >= {:fromDate} && when <= {:toDate}", "", 0, 0, dbx.Params{
 		"userID": userID,
 		"fromDate": fromDate.Format(time.RFC3339),
 		"toDate":   toDate.Format(time.RFC3339),
