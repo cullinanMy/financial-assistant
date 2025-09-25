@@ -85,10 +85,10 @@ var texts = map[string]map[string]string{
 
 func returnExpenseText(lang string, expense UserExpense) string {
 	if lang == "uz" {
-		return fmt.Sprintf("- 💰Miqdor: %s\n-Pul birligi: %s\n- Nima uchun: %s\n- 📁 Kategoriya: %s\n",
+		return fmt.Sprintf("- 💰Miqdor: %s\n- 💸 Pul birligi: %s\n- 🛒Nima uchun: %s\n- 📁 Kategoriya: %s\n",
 			FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 	}
-	return fmt.Sprintf("- 💰 Сумма %s\n- Валюта %s\n- Что за %s\n- 📁 Категория: %s\n",
+	return fmt.Sprintf("- 💰 Сумма %s\n- 💸 Валюта %s\n- 🛒Что за %s\n- 📁 Категория: %s\n",
 		FormatNumber(expense.Amount), expense.Currency, expense.ForWhat, expense.Category)
 
 }
@@ -118,14 +118,25 @@ func returnExpensesInString(lang string, expenses []UserExpense) string {
 	if len(expenses) == 0 {
 		return ""
 	}
-	resIncomes := texts[textIncomesIntro][lang]
-	resExpenses := texts[textExpensesIntro][lang]
+	resIncomes := ""
+	resExpenses := ""
+
+	hasIncome := false
+	hasExpense := false
 
 	for _, ex := range expenses {
 		if ex.Type == "income" {
+			if !hasIncome {
+				resIncomes += texts[textIncomesIntro][lang]
+			}
+			hasIncome = true
 			resIncomes += returnExpenseText(lang, ex)
 			continue
 		}
+		if !hasExpense {
+			resExpenses += texts[textExpensesIntro][lang]
+		}
+		hasExpense = true
 		resExpenses += returnExpenseText(lang, ex)
 	}
 
